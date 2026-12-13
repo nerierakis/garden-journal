@@ -1,3 +1,7 @@
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -5,53 +9,170 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 
-const plant = {
-    id: 1,
-    name: "ラズベリー（赤）",
-    status: "栽培中",
-};
+import { getPlantDetail } from "@/lib/api/plants";
+import type { PlantDetailResponse } from "@/types/plant";
 
-const plantInfo = [
-    { label: "植付日", value: "2025/04/12" },
-    { label: "分類", value: "果樹" },
-    { label: "地域", value: "千葉県" },
-    { label: "栽培形態", value: "鉢植え" },
-    { label: "栽培場所", value: "庭" },
-    { label: "日当たり", value: "日向" },
-    { label: "収穫の目安", value: "6月・7月" },
-    { label: "開花時期", value: "春ごろ" },
-];
-
-const tasks = [
-    { id: 1, date: "11/21", title: "発根を確認する" },
-    { id: 2, date: "未定", title: "支柱を用意する" },
-];
-
-const records = [
-    {
-        id: 1,
-        kind: "日記",
-        date: "2026/11/18",
-        title: "",
-        memo: "新しい芽の様子を観察。次の確認日も決めておく。",
-    },
-    {
-        id: 2,
-        kind: "作業",
-        date: "2026/11/07",
-        title: "大きな鉢に植え替えた",
-        memo: "使用した鉢をメモした。",
-    },
-    {
-        id: 3,
-        kind: "日記",
-        date: "2026/11/01",
-        title: "",
-        memo: "前回の手入れを見返し、次に試したいことを残した。",
-    },
-];
-
+// 詳細画面
 export default function PlantDetailPage() {
+  return (
+    <Suspense fallback={<p>読み込み中...</p>}>
+      <PlantDetailContent />
+    </Suspense>
+  );
+}
+
+function PlantDetailContent() {
+
+  // URLから品目IDを取得
+  const params = useParams<{ id: string }>();
+  const id = Number(params.id);
+
+  // 品目詳細データ
+  const [data, setData] =
+    useState<PlantDetailResponse | null>(null);
+
+  // 読み込み状態
+  const [loading, setLoading] = useState(true);
+
+  // エラーメッセージ
+  const [error, setError] =
+    useState<string | null>(null);
+
+  // 品目詳細取得
+  useEffect(() => {
+
+    let ignore = false;
+
+    const fetchDetail = async () => {
+
+      try {
+
+        const result = await getPlantDetail(id);
+
+        if (!ignore) {
+          setData(result);
+          setError(null);
+        }
+
+      } catch (err) {
+
+        if (!ignore) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "品目詳細の取得に失敗しました"
+          );
+        }
+
+      } finally {
+
+        if (!ignore) {
+          setLoading(false);
+        }
+
+      }
+
+    };
+
+    fetchDetail();
+
+    return () => {
+      ignore = true;
+    };
+
+  }, [id]);
+
+  // 読み込み中
+  if (loading) {
+    return (
+      <main className="p-8">
+        読み込み中...
+      </main>
+    );
+  }
+
+  // エラー発生時
+  if (error || !data) {
+    return (
+      <main className="space-y-4 p-8">
+
+        <p className="text-destructive">
+          {error ?? "品目が見つかりません"}
+        </p>
+
+        <Link
+          href="/plants/plants?tab=plants"
+          className="underline"
+        >
+          品目一覧に戻る
+        </Link>
+
+      </main>
+    );
+  }
+
+  // 品目基本情報
+  const plant = {
+    ...data.plant,
+    status: data.plant.archived_at
+      ? "栽培終了"
+      : "栽培中",
+  };
+
+  // 品目詳細情報
+  const detail = data.detail;
+
+  // 基本情報の表示用配列
+  const plantInfo = [
+    {
+      label: "植付日",
+      value: plant.planted_on?.replaceAll("-", "/") ?? "未設定",
+    },
+    {
+      label: "分類",
+      value: plant.category ?? "未設定",
+    },
+    {
+      label: "地域",
+      value: detail?.region ?? "未設定",
+    },
+    {
+      label: "栽培形態",
+      value: plant.cultivation_method ?? "未設定",
+    },
+    {
+      label: "栽培場所",
+      value: plant.location ?? "未設定",
+    },
+    {
+      label: "日当たり",
+      value: detail?.sunlight ?? "未設定",
+    },
+    {
+      label: "収穫の目安",
+      value: data.harvest_months.length > 0
+        ? data.harvest_months.map(m => `${m}月`).join("・")
+        : "未設定",
+    },
+    {
+      label: "開花時期",
+      value: detail?.flowering_period ?? "未設定",
+    },
+  ];
+
+  // 作業予定
+  const tasks = data.tasks.map(task => ({
+    ...task,
+    date: task.scheduled_on?.replaceAll("-", "/") ?? "未定",
+  }));
+
+  // 作業・日記の記録
+  const records = data.records.map(record => ({
+    ...record,
+    date: record.date.replaceAll("-", "/"),
+  }));
+
+
     return (
         <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-8">
             {/* パンくず・品目名・編集ボタン */}
@@ -62,7 +183,9 @@ export default function PlantDetailPage() {
                 >
                     <Link href="/">ホーム</Link>
                     <span aria-hidden="true">/</span>
-                    <Link href="/plants">品目一覧</Link>
+                   <Link href="/plants/plants?tab=plants">
+                    品目一覧
+                    </Link>
                     <span aria-hidden="true">/</span>
                     <span aria-current="page">{plant.name}</span>
                 </nav>
@@ -110,7 +233,9 @@ export default function PlantDetailPage() {
                                 </h2>
                                 <dl className="flex gap-6 text-sm">
                                     <dt className="text-muted-foreground">水やり</dt>
-                                    <dd>一日一回</dd>
+                                   <dd>
+                                    {detail?.watering_timing_notes ?? "未設定"}
+                                    </dd>
                                 </dl>
                             </section>
                         </CardContent>
@@ -134,6 +259,11 @@ export default function PlantDetailPage() {
                             </div>
 
                             <ul className="divide-y">
+                                {tasks.length === 0 && (
+                                <li className="py-3 text-sm text-muted-foreground">
+                                    予定されている作業はありません。
+                                </li>
+                                )}
                                 {tasks.map((task) => (
                                     <li
                                         key={task.id}
@@ -174,8 +304,16 @@ export default function PlantDetailPage() {
 
                         {/* 左の縦線と、各記録の丸印 */}
                         <ol className="ml-2 space-y-4 border-l pl-5">
+                            {records.length === 0 && (
+                            <li className="py-3 text-sm text-muted-foreground">
+                                まだ記録がありません。
+                            </li>
+                            )}
                             {records.map((record) => (
-                                <li key={record.id} className="relative">
+                                <li
+                                    key={`${record.kind}-${record.id}`}
+                                    className="relative"
+                                    >
                                     <span
                                         aria-hidden="true"
                                         className="absolute -left-[1.625rem] top-5 size-3 rounded-full border bg-background"
