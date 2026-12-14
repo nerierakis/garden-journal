@@ -389,7 +389,7 @@ const handleArchive = async () => {
                                     これからの作業
                                 </h2>
                                 <Link
-                                    href="/tasks/new"
+                                    href={`/tasks/new?plant_id=${plant.id}`}
                                     className={buttonVariants({ variant: "outline" })}
                                 >
                                     ＋ 作業

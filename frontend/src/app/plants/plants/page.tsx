@@ -939,17 +939,20 @@ const calendarTasks = todoTasks.filter(task =>
       >
 
         {/* 日付 */}
-        <div
+        <Link
+          href={`/tasks/new?scheduled_on=${date}`}
+          aria-label={`${date}の作業を登録する`}
           className={`
             mb-1 flex h-7 w-7 items-center
             justify-center rounded-full
+            transition-colors
             ${isToday
-              ? "bg-emerald-700 text-white"
-              : ""}
+              ? "bg-emerald-700 text-white hover:bg-emerald-800"
+              : "hover:bg-emerald-100 hover:text-emerald-800"}
           `}
         >
           {i + 1}
-        </div>
+        </Link>
 
         {/* 作業一覧 */}
         <div className="space-y-1">

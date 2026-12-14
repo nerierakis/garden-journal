@@ -24,6 +24,10 @@ export default function NewTaskPage() {
   const [error, setError] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
   const [completedDate, setCompletedDate] = useState("");
+  // 作業予定日
+  const [scheduledDate, setScheduledDate] = useState("");
+  // 選択中の品目ID
+  const [plantId, setPlantId] = useState("");
 
   // 初期表示時に栽培中の品目を取得
   useEffect(() => {
@@ -31,7 +35,28 @@ export default function NewTaskPage() {
     async function fetchPlants() {
       try {
         const result = await getPlants(false);
-        if (!ignore) setPlants(result);
+       if (!ignore) {
+  setPlants(result);
+
+  // URLから予定日を取得
+  const params = new URLSearchParams(window.location.search);
+  const date = params.get("scheduled_on");
+  // URLから品目IDを取得
+  const selectedPlantId = params.get("plant_id");
+
+  // 栽培中の品目に存在する場合のみ自動選択
+  if (
+    selectedPlantId &&
+    result.some(plant => String(plant.id) === selectedPlantId)
+  ) {
+    setPlantId(selectedPlantId);
+  }
+
+      // 予定日が指定されている場合は自動入力
+      if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        setScheduledDate(date);
+      }
+    }
       } catch (err) {
         if (!ignore) {
           setError(err instanceof Error ? err.message : "品目一覧の取得に失敗しました");
@@ -92,7 +117,15 @@ export default function NewTaskPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="plant_id">品目 *</Label>
-            <NativeSelect id="plant_id" name="plant_id" className="w-full" required disabled={loading}>
+            <NativeSelect
+              id="plant_id"
+              name="plant_id"
+              className="w-full"
+              value={plantId}
+              onChange={e => setPlantId(e.target.value)}
+              required
+              disabled={loading}
+            >
               <NativeSelectOption value="">{loading ? "読み込み中..." : "選択してください"}</NativeSelectOption>
               {plants.map(plant => (
                 <NativeSelectOption key={plant.id} value={plant.id}>{plant.name}</NativeSelectOption>
@@ -102,7 +135,16 @@ export default function NewTaskPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="scheduled_on">予定日</Label>
-            <Input id="scheduled_on" name="scheduled_on" type="date" min="2020-01-01" max="2030-12-31" />
+            <Input
+              id="scheduled_on"
+              name="scheduled_on"
+              type="date"
+              min="2020-01-01"
+              max="2030-12-31"
+              value={scheduledDate}
+              onChange={e => setScheduledDate(e.target.value)}
+              disabled={loading}
+            />
           </div>
           <div className="flex items-center gap-2">
             <Checkbox id="completed" checked={completed} onCheckedChange={(checked) => {
