@@ -276,7 +276,7 @@ const handleArchive = async () => {
   // 作業・日記の記録
   const records = data.records.map(record => ({
     ...record,
-    date: record.date.replaceAll("-", "/"),
+    date: record.date.slice(0, 10).replaceAll("-", "/"),
   }));
 
 
@@ -441,7 +441,12 @@ const handleArchive = async () => {
                             </h2>
                             <div className="flex gap-2">
                                 <Button variant="outline" size="sm">すべて</Button>
-                                <Button size="sm">＋ 日記</Button>
+                                <Link
+                                href={`/diaries/new?plant_id=${plant.id}`}
+                                className={buttonVariants({ size: "sm" })}
+                                >
+                                ＋ 日記
+                                </Link>
                             </div>
                         </div>
 
@@ -502,13 +507,16 @@ const handleArchive = async () => {
 
                                             ) : (
 
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="ml-auto"
+                                                <Link
+                                                href={`/diaries/${record.id}/edit`}
+                                                className={buttonVariants({
+                                                    variant: "ghost",
+                                                    size: "sm",
+                                                    className: "ml-auto",
+                                                })}
                                                 >
-                                                    編集
-                                                </Button>
+                                                編集
+                                                </Link>
 
                                             )}
                                             </div>

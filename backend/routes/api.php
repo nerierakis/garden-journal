@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PlantController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\DiaryEntryController;
 
 // ログインが必要なAPI
 Route::middleware('auth:sanctum')->group(function () {
@@ -90,5 +91,35 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/tasks/{id}/completion', [
         TaskController::class,
         'updateCompletion'
+    ])->whereNumber('id');
+
+        // 日記一覧取得
+    Route::get('/diaries', [
+        DiaryEntryController::class,
+        'index'
+    ]);
+
+    // 日記詳細取得
+    Route::get('/diaries/{id}', [
+        DiaryEntryController::class,
+        'show'
+    ])->whereNumber('id');
+
+    // 日記新規登録
+    Route::post('/diaries', [
+        DiaryEntryController::class,
+        'store'
+    ]);
+
+    // 日記更新
+    Route::put('/diaries/{id}', [
+        DiaryEntryController::class,
+        'update'
+    ])->whereNumber('id');
+
+    // 日記削除
+    Route::delete('/diaries/{id}', [
+        DiaryEntryController::class,
+        'destroy'
     ])->whereNumber('id');
 });
