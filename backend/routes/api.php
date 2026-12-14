@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PlantController;
 use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\TaskController;
 
 // ログインが必要なAPI
 Route::middleware('auth:sanctum')->group(function () {
@@ -51,5 +52,43 @@ Route::middleware('auth:sanctum')->group(function () {
         'restore'
     ])->whereNumber('id');
 
+    // ========================================
+    // 作業管理API
+    // ========================================
 
+    // 作業一覧取得
+    Route::get('/tasks', [
+        TaskController::class,
+        'index'
+    ]);
+
+    // 作業詳細取得
+    Route::get('/tasks/{id}', [
+        TaskController::class,
+        'show'
+    ])->whereNumber('id');
+
+    // 作業新規登録
+    Route::post('/tasks', [
+        TaskController::class,
+        'store'
+    ]);
+
+    // 作業更新
+    Route::put('/tasks/{id}', [
+        TaskController::class,
+        'update'
+    ])->whereNumber('id');
+
+    // 作業削除
+    Route::delete('/tasks/{id}', [
+        TaskController::class,
+        'destroy'
+    ])->whereNumber('id');
+
+    // 作業完了・未完了切り替え
+    Route::patch('/tasks/{id}/completion', [
+        TaskController::class,
+        'updateCompletion'
+    ])->whereNumber('id');
 });

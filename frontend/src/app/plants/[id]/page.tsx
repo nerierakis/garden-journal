@@ -16,6 +16,7 @@ import {
 } from "@/lib/api/plants";
 
 import type { PlantDetailResponse } from "@/types/plant";
+import { updateTaskCompletion } from "@/lib/api/tasks";
 
 // 詳細画面
 export default function PlantDetailPage() {
@@ -133,6 +134,45 @@ function PlantDetailContent() {
 
   // 栽培終了済みかどうか
 const isArchived = !!plant.archived_at;
+
+// 作業完了・未完了切り替え処理
+const handleTaskCompletion = async (
+    taskId: number,
+    completed: boolean
+) => {
+
+    // 二重送信防止
+    if (processing) return;
+
+    try {
+
+        setProcessing(true);
+        setActionError(null);
+
+        // 作業完了状態を更新
+        await updateTaskCompletion(taskId, completed);
+
+        // 最新の品目詳細を取得
+        const result = await getPlantDetail(plant.id);
+
+        // 画面に反映
+        setData(result);
+
+    } catch (err) {
+
+        setActionError(
+            err instanceof Error
+                ? err.message
+                : "作業状態の変更に失敗しました"
+        );
+
+    } finally {
+
+        setProcessing(false);
+
+    }
+};
+
 
 // 栽培終了・復元処理
 const handleArchive = async () => {
@@ -370,6 +410,11 @@ const handleArchive = async () => {
                                         <Checkbox
                                             id={`task-${task.id}`}
                                             aria-label={`${task.title}を完了にする`}
+                                            checked={false}
+                                            disabled={processing}
+                                            onCheckedChange={(checked) =>
+                                                handleTaskCompletion(task.id, checked === true)
+                                            }
                                         />
                                         <span className="text-muted-foreground">
                                             {task.date}
@@ -425,6 +470,38 @@ const handleArchive = async () => {
                                                 <span className="text-sm text-muted-foreground">
                                                     {record.date}
                                                 </span>
+                                                {record.kind === "作業" ? (
+
+                                                <div className="ml-auto flex gap-2">
+
+                                                    {/* 未完了に戻す */}
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={processing}
+                                                        onClick={() =>
+                                                            handleTaskCompletion(record.id, false)
+                                                        }
+                                                    >
+                                                        未完了に戻す
+                                                    </Button>
+
+                                                    {/* 作業編集 */}
+                                                    <Link
+                                                        href={`/tasks/${record.id}/edit`}
+                                                        className={buttonVariants({
+                                                            variant: "ghost",
+                                                            size: "sm",
+                                                        })}
+                                                    >
+                                                        編集
+                                                    </Link>
+
+                                                </div>
+
+                                            ) : (
+
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
@@ -432,6 +509,8 @@ const handleArchive = async () => {
                                                 >
                                                     編集
                                                 </Button>
+
+                                            )}
                                             </div>
                                             {record.title && (
                                                 <h3 className="font-semibold">

@@ -2,6 +2,12 @@
 
 import { Suspense, useState, useEffect } from "react";
 import { getPlants } from "@/lib/api/plants";
+import {
+  getTasks,
+  updateTaskCompletion,
+} from "@/lib/api/tasks";
+
+import type { Task } from "@/types/task";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,112 +15,12 @@ import type { Plant } from "@/types/plant";
 import { getLoginUser, logout } from "@/lib/api/auth";
 import type { LoginUser } from "@/lib/api/auth";
 
-
-const mockPlants: Plant[] = [
-  {
-    id: 1,
-    name: "ラズベリー（赤）",
-    category: "果樹",
-    location: "庭",
-    cultivation_method: "鉢植え",
-    planted_on: "2025-04-12",
-    archived_at: null,
-    harvest_months: [6, 7],
-    next_task: {
-      id: 5,
-      title: "枝の状態を撮影する",
-      scheduled_on: "2026-12-13",
-    },
-  },
-  {
-    id: 2,
-    name: "ブラックベリー",
-    category: "果樹",
-    location: "庭",
-    cultivation_method: "地植え",
-    planted_on: "2025-04-12",
-    archived_at: null,
-    harvest_months: [6, 7, 8],
-    next_task: null,
-  },
-  {
-    id: 3,
-    name: "ボイセンベリー",
-    category: "果樹",
-    location: "庭",
-    cultivation_method: "鉢植え",
-    planted_on: "2025-05-03",
-    archived_at: null,
-    harvest_months: [6, 7],
-    next_task: null,
-  },
-  {
-    id: 4,
-    name: "じゃがいも",
-    category: "野菜",
-    location: "畑",
-    cultivation_method: "地植え",
-    planted_on: "2026-09-01",
-    archived_at: null,
-    harvest_months: [11, 12],
-    next_task: null,
-  },
-  {
-    id: 5,
-    name: "ラディッシュ",
-    category: "野菜",
-    location: "庭",
-    cultivation_method: "プランター",
-    planted_on: "2026-10-05",
-    archived_at: null,
-    harvest_months: [11, 12],
-    next_task: {
-      id: 9,
-      title: "間引きをする",
-      scheduled_on: "2026-12-12",
-    },
-  },
-  {
-    id: 6,
-    name: "ローズマリー",
-    category: "ハーブ",
-    location: "庭",
-    cultivation_method: "鉢植え",
-    planted_on: "2026-05-18",
-    archived_at: null,
-    harvest_months: [],
-    next_task: null,
-  },
-  {
-    id: 7,
-    name: "ミニトマト",
-    category: "野菜",
-    location: "庭",
-    cultivation_method: "プランター",
-    planted_on: null,
-    archived_at: "2026-09-30 00:00:00",
-    harvest_months: [7, 8, 9],
-    next_task: null,
-  },
-];
-
-const initialTasks = [
-  { id: 1, plant: 1, title: "発根を確認する", day: 21, done: false },
-  { id: 2, plant: 1, title: "支柱を用意する", day: 0, done: false },
-  { id: 3, plant: 2, title: "施肥の予定を見直す", day: 23, done: false },
-  { id: 4, plant: 3, title: "剪定の準備をする", day: 28, done: false },
-  { id: 5, plant: 1, title: "大きな鉢に植え替える", day: 7, done: true },
-];
-
 const tabs = ["カレンダー", "品目一覧", "アーカイブ", "TODO"] as const;
 
 const control = "rounded-md border bg-background px-3 py-2 text-sm";
 const heading = "text-lg font-semibold";
 
-const plantName = (id: number) =>
-  mockPlants.find(p => p.id === id)?.name;
 
-// ワイヤーフレームと比較できるよう、基準日は2026年11月22日に固定。
 export default function PlantsPage() {
   return (
     <Suspense fallback={<p>読み込み中…</p>}>
@@ -150,12 +56,48 @@ function GardenHome() {
   }
 
   const [search, setSearch] = useState("");
-  const [tasks, setTasks] = useState(initialTasks);
+
+// DBから取得した作業一覧
+const [todoTasks, setTodoTasks] = useState<Task[]>([]);
+
+// 作業一覧の読み込み状態
+const [taskLoading, setTaskLoading] = useState(true);
+
+// 作業一覧のエラー
+const [taskError, setTaskError] =
+  useState<string | null>(null);
+
+// 作業更新中の状態
+const [taskProcessing, setTaskProcessing] = useState(false);
   const [category, setCategory] = useState("");
   const [place, setPlace] = useState("");
   const [status, setStatus] = useState("");
   const [day, setDay] = useState("");
   const [monthOffset, setMonthOffset] = useState(0);
+  // 本日の日付（日本時間）
+const [today, setToday] = useState("");
+
+useEffect(() => {
+
+  const updateToday = () => {
+    setToday(
+      new Date().toLocaleDateString("sv-SE", {
+        timeZone: "Asia/Tokyo",
+      })
+    );
+  };
+
+  updateToday();
+
+  // 日付が変わった場合にも対応
+  const timer = setInterval(updateToday, 60000);
+
+  return () => clearInterval(timer);
+
+}, []);
+
+// 今月の年月を取得
+const currentMonth = today.slice(0, 7);
 
   // 品目一覧データ
   const [plants, setPlants] = useState<Plant[]>([]);
@@ -292,6 +234,95 @@ function GardenHome() {
 
   }, []);
 
+  // 作業一覧をAPIから取得する
+useEffect(() => {
+
+  let ignore = false;
+
+  const fetchTasks = async () => {
+
+    try {
+
+      const result = await getTasks();
+
+      if (!ignore) {
+        setTodoTasks(result);
+      }
+
+    } catch (err) {
+
+      if (!ignore) {
+        setTaskError(
+          err instanceof Error
+            ? err.message
+            : "作業一覧の取得に失敗しました"
+        );
+      }
+
+    } finally {
+
+      if (!ignore) {
+        setTaskLoading(false);
+      }
+
+    }
+  };
+
+  fetchTasks();
+    return () => {
+    ignore = true;
+  };
+
+}, []);
+
+  // 作業完了・未完了切り替え
+const handleTaskCompletion = async (
+  taskId: number,
+  completed: boolean
+) => {
+
+  if (taskProcessing) return;
+
+  try {
+
+    setTaskProcessing(true);
+    setTaskError(null);
+
+    // DBの完了状態を更新
+    const result = await updateTaskCompletion(
+      taskId,
+      completed
+    );
+
+    // 対象の作業だけ画面上でも更新
+    setTodoTasks(prev =>
+      prev.map(task =>
+        task.id === taskId
+          ? {
+              ...task,
+              completed_on: result.completed_on,
+            }
+          : task
+      )
+    );
+
+  } catch (err) {
+
+    setTaskError(
+      err instanceof Error
+        ? err.message
+        : "作業状態の変更に失敗しました"
+    );
+
+  } finally {
+
+    setTaskProcessing(false);
+
+  }
+};
+
+
+
   const visiblePlants = plants.filter(p =>
     p.name.includes(search.trim()) &&
     (p.archived_at !== null) === (tab === "アーカイブ") &&
@@ -299,18 +330,66 @@ function GardenHome() {
     (!place || p.location === place)
   );
 
-  const upcoming = tasks
-    .filter(t => !t.done && t.day > 0)
-    .sort((a, b) => a.day - b.day);
-
-  const visibleTasks = tasks.filter(t =>
-    (!status || (status === "完了") === t.done) &&
-    (!day || day === "2026-11-" + String(t.day).padStart(2, "0"))
+// 今月の未完了作業を取得
+const upcoming = todoTasks
+  .filter(task =>
+    currentMonth &&
+    task.completed_on === null &&
+    task.scheduled_on?.startsWith(currentMonth)
+  )
+  .sort((a, b) =>
+    (a.scheduled_on ?? "").localeCompare(
+      b.scheduled_on ?? ""
+    )
   );
 
-  const month = new Date(2026, 10 + monthOffset, 1);
-  const days = new Date(2026, 11 + monthOffset, 0).getDate();
+// 作業一覧の絞り込み
+const visibleTasks = todoTasks.filter(task =>
 
+  // 完了・未完了の絞り込み
+  (!status ||
+    (status === "完了") === (task.completed_on !== null)
+  ) &&
+
+  // 予定日の絞り込み
+  (!day || task.scheduled_on === day)
+
+);
+
+// 現在の年と月を取得
+const currentYear = Number(today.slice(0, 4));
+const currentMonthNumber = Number(today.slice(5, 7));
+// 今月が収穫時期に含まれる栽培中の品目を抽出
+const harvestPlants = plants.filter(
+  plant =>
+    plant.archived_at === null &&
+    plant.harvest_months.includes(currentMonthNumber)
+);
+
+// カレンダーに表示する年月
+const month = new Date(
+  currentYear,
+  currentMonthNumber - 1 + monthOffset,
+  1
+);
+
+// 表示月の最終日を取得
+const days = new Date(
+  month.getFullYear(),
+  month.getMonth() + 1,
+  0
+).getDate();
+
+// カレンダー表示用の年月（例：2026-12）
+const calendarMonth =
+  `${month.getFullYear()}-${String(
+    month.getMonth() + 1
+  ).padStart(2, "0")}`;
+
+// 表示対象月の作業を抽出
+const calendarTasks = todoTasks.filter(task =>
+  task.scheduled_on?.startsWith(calendarMonth)
+);
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8">
 
@@ -318,7 +397,13 @@ function GardenHome() {
 
         <div>
           <p className="text-sm text-muted-foreground">
-            庭しごと帖 ／ 2026年11月
+            庭しごと帖 ／
+          {today && (
+            <>
+              {today.slice(0, 4)}年
+              {Number(today.slice(5, 7))}月
+            </>
+          )}
           </p>
 
           <h1 className="mt-1 text-3xl font-semibold">
@@ -387,28 +472,65 @@ function GardenHome() {
 
             </div>
 
-            {upcoming.map(t => (
-              <p key={t.id} className="border-t pt-2 text-sm">
+            {/* 読み込み中 */}
+{taskLoading && (
+  <p>読み込み中...</p>
+)}
 
-                <strong>11/{t.day}</strong>
-                　{t.title}{" "}
+{/* エラー表示 */}
+{taskError && (
+  <p className="text-red-600">
+    {taskError}
+  </p>
+)}
 
-                {t.day < 22 && (
-                  <span className="text-destructive">
-                    （期限切れ）
-                  </span>
-                )}
+{/* 今月のTODO */}
+{upcoming.map(task => (
 
-                <span className="block text-muted-foreground">
-                  {plantName(t.plant)}
-                </span>
+  <div
+    key={task.id}
+    className="border-t pt-2 text-sm"
+  >
 
-              </p>
-            ))}
+    {/* 予定日 */}
+    <strong>
+      {task.scheduled_on
+        ?.slice(5)
+        .replace("-", "/")}
+    </strong>
 
-            {!upcoming.length && (
-              <p>今月の予定作業はすべて完了しました。</p>
-            )}
+    {/* 作業名 */}
+    <Link
+      href={`/tasks/${task.id}/edit`}
+      className="ml-3 hover:underline"
+    >
+      {task.title}
+    </Link>
+
+    {/* 期限切れ判定 */}
+    {task.scheduled_on &&
+      task.scheduled_on < today && (
+        <span className="text-destructive">
+          （期限切れ）
+        </span>
+    )}
+
+    {/* 品目名 */}
+    <span className="block text-muted-foreground">
+      {task.plant.name}
+    </span>
+
+  </div>
+
+))}
+
+{/* 該当データなし */}
+{today &&
+  !taskLoading &&
+  !taskError &&
+  !upcoming.length && (
+    <p>今月の未完了作業はありません。</p>
+)}
 
           </CardContent>
         </Card>
@@ -420,13 +542,36 @@ function GardenHome() {
               今月の収穫
             </h2>
 
-            <p className="border-t pt-2">
-              じゃがいも（秋植え）　11/1〜11/15
-            </p>
+            {loading && (
+  <p>読み込み中…</p>
+)}
 
-            <p className="border-t pt-2">
-              ラディッシュ　11/1〜11/30
-            </p>
+{error && (
+  <p className="text-red-600">{error}</p>
+)}
+
+{harvestPlants.map(plant => (
+  <div key={plant.id} className="border-t pt-2">
+    <Link
+      href={`/plants/${plant.id}`}
+      className="font-medium hover:underline"
+    >
+      {plant.name}
+    </Link>
+
+    <p className="text-sm text-gray-500">
+      収穫の目安　
+      {plant.harvest_months.map(m => `${m}月`).join("・")}
+    </p>
+  </div>
+))}
+
+{today && !loading && !error &&
+  harvestPlants.length === 0 && (
+    <p className="border-t pt-2 text-gray-500">
+      今月収穫できる品目はありません。
+    </p>
+)}
 
           </CardContent>
         </Card>
@@ -616,55 +761,103 @@ function GardenHome() {
 
           </div>
 
-          <ul className="divide-y">
+          {/* 読み込み中 */}
+{taskLoading && (
+  <p>作業一覧を読み込んでいます...</p>
+)}
 
-            {visibleTasks.map(t => (
+{/* エラー表示 */}
+{taskError && (
+  <p role="alert" className="text-red-600">
+    {taskError}
+  </p>
+)}
 
-              <li key={t.id} className="py-3">
+{/* 作業一覧 */}
+<ul className="divide-y">
 
-                <label className="flex items-start gap-3">
+  {visibleTasks.map(task => (
 
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={t.done}
-                    onChange={() =>
-                      setTasks(prev =>
-                        prev.map(row =>
-                          row.id === t.id
-                            ? { ...row, done: !row.done }
-                            : row
-                        )
-                      )
-                    }
-                  />
+    <li
+      key={task.id}
+      className="flex items-center justify-between gap-3 py-3"
+    >
 
-                  <span>
-                    {t.title}
+      <label className="flex items-start gap-3">
 
-                    <small className="block text-muted-foreground">
-                      {plantName(t.plant)} ／
-                      {t.day ? "11/" + t.day : "予定日未定"}
-                    </small>
+        {/* 完了チェック */}
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={task.completed_on !== null}
+          disabled={taskProcessing}
+          onChange={e =>
+            handleTaskCompletion(
+              task.id,
+              e.target.checked
+            )
+          }
+        />
 
-                  </span>
+        <span>
 
-                </label>
+          {/* 作業名 */}
+          <span
+            className={
+              task.completed_on
+                ? "line-through text-muted-foreground"
+                : ""
+            }
+          >
+            {task.title}
+          </span>
 
-              </li>
+          {/* 品目名・予定日 */}
+          <small className="block text-muted-foreground">
 
-            ))}
+            {task.plant.name} ／
 
-          </ul>
+            {task.scheduled_on
+              ? task.scheduled_on.replaceAll("-", "/")
+              : "予定日未定"}
 
-          {!visibleTasks.length && (
-            <p>条件に合う作業はありません。</p>
+          </small>
+
+          {/* 完了日 */}
+          {task.completed_on && (
+            <small className="block text-emerald-700">
+              完了日：
+              {task.completed_on.replaceAll("-", "/")}
+            </small>
           )}
+
+        </span>
+
+      </label>
+
+      {/* 編集画面へのリンク */}
+      <Link
+        href={`/tasks/${task.id}/edit`}
+        className="text-sm underline"
+      >
+        編集
+      </Link>
+
+    </li>
+
+  ))}
+
+</ul>
+
+{/* 該当データなし */}
+{!taskLoading && !taskError && !visibleTasks.length && (
+  <p>条件に合う作業はありません。</p>
+)}
 
         </section>
       )}
 
-      {tab === "カレンダー" && (
+     {tab === "カレンダー" && today && (
 
         <section className="space-y-4">
 
@@ -719,32 +912,86 @@ function GardenHome() {
             )}
 
             {Array.from(
-              { length: days },
-              (_, i) => (
-                <div
-                  key={i}
-                  className="min-h-16 bg-background p-1 sm:p-2"
-                >
+  { length: days },
+  (_, i) => {
 
-                  {i + 1}
+    // 日付を作成（例：2026-12-21）
+    const date =
+      `${calendarMonth}-${String(i + 1).padStart(2, "0")}`;
 
-                  {monthOffset === 0 &&
-                    tasks
-                      .filter(t => t.day === i + 1)
-                      .map(t => (
-                        <small
-                          key={t.id}
-                          className="block break-words"
-                        >
-                          {t.done && "済 "}
-                          {t.title}
-                        </small>
-                      ))
-                  }
+    // 本日かどうか
+    const isToday = date === today;
 
-                </div>
-              )
-            )}
+    // その日の作業を取得
+    const dayTasks = calendarTasks.filter(
+      task => task.scheduled_on === date
+    );
+
+    return (
+      <div
+        key={date}
+        className={`
+          min-h-24 p-1 sm:p-2
+          ${isToday
+            ? "bg-emerald-50"
+            : "bg-background"}
+        `}
+      >
+
+        {/* 日付 */}
+        <div
+          className={`
+            mb-1 flex h-7 w-7 items-center
+            justify-center rounded-full
+            ${isToday
+              ? "bg-emerald-700 text-white"
+              : ""}
+          `}
+        >
+          {i + 1}
+        </div>
+
+        {/* 作業一覧 */}
+        <div className="space-y-1">
+
+          {dayTasks.map(task => (
+
+            <Link
+              key={task.id}
+              href={`/tasks/${task.id}/edit`}
+              className={`
+                block rounded px-1 py-1
+                text-xs break-words
+                hover:opacity-70
+                ${task.completed_on
+                  ? "bg-emerald-100 text-emerald-800"
+                  : date < today
+                    ? "bg-red-100 text-red-700"
+                    : "bg-blue-100 text-blue-800"}
+              `}
+            >
+
+              {/* 完了マーク */}
+              {task.completed_on && "✓ "}
+
+              {/* 作業名 */}
+              {task.title}
+
+              {/* 品目名 */}
+              <span className="block text-xs">
+                {task.plant.name}
+              </span>
+
+            </Link>
+
+          ))}
+
+        </div>
+
+      </div>
+    );
+  }
+)}
 
           </div>
 
