@@ -9,7 +9,12 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 
-import { getPlantDetail } from "@/lib/api/plants";
+import {
+  getPlantDetail,
+  archivePlant,
+  restorePlant,
+} from "@/lib/api/plants";
+
 import type { PlantDetailResponse } from "@/types/plant";
 
 // 詳細画面
@@ -36,6 +41,13 @@ function PlantDetailContent() {
 
   // エラーメッセージ
   const [error, setError] =
+    useState<string | null>(null);
+
+    // 栽培状態の変更処理中
+    const [processing, setProcessing] = useState(false);
+
+    // 栽培状態変更時のエラー
+    const [actionError, setActionError] =
     useState<string | null>(null);
 
   // 品目詳細取得
@@ -119,6 +131,61 @@ function PlantDetailContent() {
       : "栽培中",
   };
 
+  // 栽培終了済みかどうか
+const isArchived = !!plant.archived_at;
+
+// 栽培終了・復元処理
+const handleArchive = async () => {
+
+  // 二重送信防止
+  if (processing) return;
+
+  // 確認メッセージ
+  const message = isArchived
+    ? `「${plant.name}」の栽培を再開しますか？`
+    : `「${plant.name}」の栽培を終了しますか？`;
+
+  // キャンセル時は処理を終了
+  if (!window.confirm(message)) return;
+
+  try {
+
+    setProcessing(true);
+    setActionError(null);
+
+    if (isArchived) {
+
+      // 栽培再開
+      await restorePlant(plant.id);
+
+    } else {
+
+      // 栽培終了
+      await archivePlant(plant.id);
+
+    }
+
+    // 最新の品目情報を再取得
+    const result = await getPlantDetail(plant.id);
+
+    // 画面に反映
+    setData(result);
+
+  } catch (err) {
+
+    setActionError(
+      err instanceof Error
+        ? err.message
+        : "栽培状態の変更に失敗しました"
+    );
+
+  } finally {
+
+    setProcessing(false);
+
+  }
+};
+
   // 品目詳細情報
   const detail = data.detail;
 
@@ -196,15 +263,46 @@ function PlantDetailContent() {
                         <Badge variant="secondary">{plant.status}</Badge>
                     </div>
 
-                    <Link
-                        href={`/plants/${plant.id}/edit`}
-                        className={buttonVariants({ variant: "outline" })}
-                    >
-                        品目を編集
-                    </Link>
+                <div className="flex flex-wrap items-center gap-3">
+
+                {/* 栽培終了・復元ボタン */}
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleArchive}
+                    disabled={processing}
+                    className={
+                    isArchived
+                        ? "border-emerald-600 text-emerald-700"
+                        : "border-orange-500 text-orange-600"
+                    }
+                >
+                    {processing
+                    ? "処理中..."
+                    : isArchived
+                        ? "栽培再開"
+                        : "栽培終了"
+                    }
+                </Button>
+
+                {/* 品目編集ボタン */}
+                <Link
+                    href={`/plants/${plant.id}/edit`}
+                    className={buttonVariants({ variant: "outline" })}
+                >
+                    品目を編集
+                </Link>
+
+                </div>
                 </div>
             </header>
 
+            {/* 栽培状態変更時のエラー */}
+            {actionError && (
+                <p role="alert" className="text-sm text-red-600">
+                    {actionError}
+                </p>
+            )}
             {/* ここから左1：右2 */}
             <div className="grid items-start gap-6 lg:grid-cols-3">
                 <aside>

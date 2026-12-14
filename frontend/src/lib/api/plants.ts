@@ -171,3 +171,120 @@ export async function updatePlant(
 
   return response.json();
 }
+// 品目削除
+export async function deletePlant(
+  id: number
+): Promise<void> {
+
+  // CSRFトークン取得
+  const token = await getCsrfToken();
+
+  // Laravel APIへ送信
+  const response = await fetch(`${API_URL}/plants/${id}`, {
+    method: "DELETE",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      "X-XSRF-TOKEN": token,
+    },
+  });
+
+  // 未ログイン
+  if (response.status === 401) {
+    throw new Error("ログインが必要です");
+  }
+
+  // 品目が存在しない場合
+  if (response.status === 404) {
+    throw new Error("指定された品目が見つかりません");
+  }
+
+  // 作業や日記が存在する場合
+  if (response.status === 409) {
+    const result = await response.json();
+
+    throw new Error(
+      result.message ?? "この品目は削除できません"
+    );
+  }
+
+  // その他のエラー
+  if (!response.ok) {
+    throw new Error("品目の削除に失敗しました");
+  }
+  
+}
+
+// 栽培終了
+export async function archivePlant(
+  id: number
+): Promise<void> {
+
+  // CSRFトークン取得
+  const token = await getCsrfToken();
+
+  // Laravel APIへ送信
+  const response = await fetch(
+    `${API_URL}/plants/${id}/archive`,
+    {
+      method: "PATCH",
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        "X-XSRF-TOKEN": token,
+      },
+    }
+  );
+
+  // 未ログイン
+  if (response.status === 401) {
+    throw new Error("ログインが必要です");
+  }
+
+  // 品目が存在しない場合
+  if (response.status === 404) {
+    throw new Error("指定された品目が見つかりません");
+  }
+
+  // その他のエラー
+  if (!response.ok) {
+    throw new Error("栽培終了に失敗しました");
+  }
+}
+
+// 栽培再開
+export async function restorePlant(
+  id: number
+): Promise<void> {
+
+  // CSRFトークン取得
+  const token = await getCsrfToken();
+
+  // Laravel APIへ送信
+  const response = await fetch(
+    `${API_URL}/plants/${id}/restore`,
+    {
+      method: "PATCH",
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        "X-XSRF-TOKEN": token,
+      },
+    }
+  );
+
+  // 未ログイン
+  if (response.status === 401) {
+    throw new Error("ログインが必要です");
+  }
+
+  // 品目が存在しない場合
+  if (response.status === 404) {
+    throw new Error("指定された品目が見つかりません");
+  }
+
+  // その他のエラー
+  if (!response.ok) {
+    throw new Error("栽培再開に失敗しました");
+  }
+}

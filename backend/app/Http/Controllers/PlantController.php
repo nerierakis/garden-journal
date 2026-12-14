@@ -260,4 +260,66 @@ class PlantController extends Controller
             'id' => $plant->id,
         ]);
     }
+    // 品目削除
+    public function destroy(Request $request, int $id)
+    {
+        // ログインユーザー自身の品目を取得
+        $plant = Plant::where('user_id', $request->user()->id)
+            ->findOrFail($id);
+
+        // 作業や日記がある場合は削除を禁止
+        if ($plant->tasks()->exists() ||
+            $plant->diaryEntries()->exists()) {
+
+            return response()->json([
+                'message' => '作業や日記があるため削除できません。栽培終了をご利用ください。'
+            ], 409);
+        }
+
+        // トランザクション処理
+        DB::transaction(function () use ($plant) {
+
+            // 収穫月を削除
+            $plant->harvestMonths()->delete();
+
+            // 品目を削除
+            $plant->delete();
+        });
+
+        return response()->noContent();
+    }
+    // 栽培終了（アーカイブ）
+    public function archive(Request $request, int $id)
+    {
+        // ログインユーザー自身の品目を取得
+        $plant = Plant::where('user_id', $request->user()->id)
+            ->findOrFail($id);
+
+        // 栽培終了日時を設定
+        if ($plant->archived_at === null) {
+            $plant->archived_at = now();
+            $plant->save();
+        }
+
+        return response()->json([
+            'message' => '栽培を終了しました',
+            'id' => $plant->id,
+        ]);
+    }
+    // 栽培再開（アーカイブから復元）
+    public function restore(Request $request, int $id)
+    {
+        // ログインユーザー自身の品目を取得
+        $plant = Plant::where('user_id', $request->user()->id)
+            ->findOrFail($id);
+
+        // 栽培終了日時を解除
+        $plant->archived_at = null;
+        $plant->save();
+
+        return response()->json([
+            'message' => '栽培を再開しました',
+            'id' => $plant->id,
+        ]);
+    }
 }

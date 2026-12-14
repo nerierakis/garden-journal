@@ -36,4 +36,20 @@ Route::middleware('auth:sanctum')->group(function () {
         'update'
     ])->whereNumber('id');
 
+    //削除（物理）
+    Route::delete('/plants/{id}', [PlantController::class, 'destroy']);
+    
+    // 栽培終了
+    Route::patch('/plants/{id}/archive', [
+        PlantController::class,
+        'archive'
+    ])->whereNumber('id');
+
+    // 栽培再開
+    Route::patch('/plants/{id}/restore', [
+        PlantController::class,
+        'restore'
+    ])->whereNumber('id');
+
+
 });

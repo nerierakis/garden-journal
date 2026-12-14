@@ -5,7 +5,11 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import Breadcrumbs from "@/components/breadcrumbs";
-import { createPlant, updatePlant } from "@/lib/api/plants";
+import {
+  createPlant,
+  updatePlant,
+  deletePlant,
+} from "@/lib/api/plants";
 
 import type {
   CreatePlantInput,
@@ -38,6 +42,43 @@ export default function PlantForm({ initialData }: Props) {
   // 入力欄の共通スタイル
   const inputStyle =
     "mt-1 block w-full rounded-md border bg-background px-3 py-2";
+
+
+  // 品目削除処理
+  const handleDelete = async () => {
+
+    // 新規登録画面では処理しない
+    if (!initialData || saving) return;
+
+    // 削除確認
+    const confirmed = window.confirm(
+      `「${initialData.plant.name}」を削除しますか？\nこの操作は取り消せません。`
+    );
+
+    if (!confirmed) return;
+
+    try {
+
+      setSaving(true);
+      setError(null);
+
+      // 削除APIを実行
+      await deletePlant(initialData.plant.id);
+
+      // 品目一覧へ戻る
+      router.replace("/plants/plants?tab=plants");
+
+    } catch (err) {
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "品目の削除に失敗しました"
+      );
+
+      setSaving(false);
+    }
+  };
 
   // 品目登録処理
   const handleSubmit = async (
@@ -286,6 +327,23 @@ export default function PlantForm({ initialData }: Props) {
 
         {/* ボタン */}
         <div className="flex justify-end gap-3 border-t pt-5">
+
+          {/* 編集画面のみ削除ボタンを表示 */}
+          {isEdit && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={saving}
+              className="
+                mr-auto rounded-md border border-red-500
+                px-5 py-2 text-red-600
+                hover:bg-red-50
+                disabled:opacity-50
+              "
+            >
+              削除する
+            </button>
+          )}
 
           <button
             type="button"
