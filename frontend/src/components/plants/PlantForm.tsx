@@ -16,6 +16,9 @@ import type {
   PlantDetailResponse,
 } from "@/types/plant";
 
+// 肥料・剪定・水やりの入力項目
+import { careFields } from "@/components/plants/careFields";
+
 // 親コンポーネントから受け取るデータ
 type Props = {
   initialData?: PlantDetailResponse;
@@ -113,6 +116,33 @@ export default function PlantForm({ initialData }: Props) {
         formData.getAll("harvest_months").map(Number),
     };
 
+    // 育て方メモの項目一覧
+    const detailKeys = [
+      "region",
+      "sunlight",
+      "flowering_period",
+      ...careFields.map(field => field.name),
+    ] as const;
+
+    // 育て方メモの送信データを設定
+    for (const key of detailKeys) {
+
+      // フォームに存在しない項目はスキップ
+      if (!formData.has(key)) continue;
+
+      // 入力値を取得
+      const value = String(formData.get(key) ?? "").trim();
+
+      // 入力されていれば設定
+      if (value) {
+        data[key] = value;
+
+      // 登録済みの値を空欄にした場合
+      } else if (initialData?.detail?.[key]) {
+        data[key] = null;
+      }
+    }
+
     if (!data.name) {
       setError("品目名を入力してください");
       return;
@@ -161,12 +191,6 @@ export default function PlantForm({ initialData }: Props) {
         label={isEdit ? "品目詳細" : "品目一覧"}
         href={returnUrl}
         currentLabel={isEdit ? "品目編集" : "品目登録"}
-      />
-
-      <Breadcrumbs
-        label="品目一覧"
-        href="/plants/plants?tab=plants"
-        currentLabel="品目登録"
       />
 
       <form
@@ -324,6 +348,63 @@ export default function PlantForm({ initialData }: Props) {
           </div>
 
         </fieldset>
+
+        {/* 育て方メモ */}
+        <section className="space-y-4">
+          <h2 className="border-b pb-2 text-lg font-semibold">
+            育て方メモ（任意）
+          </h2>
+
+          <label className="block">
+            地域
+            <input
+              type="text"
+              name="region"
+              defaultValue={initialData?.detail?.region ?? ""}
+              placeholder="例：千葉県柏市"
+              className={inputStyle}
+              maxLength={100}
+            />
+          </label>
+
+          {/* 日当たり */}
+          <label className="block">
+            日当たり
+            <input
+              type="text"
+              name="sunlight"
+              defaultValue={initialData?.detail?.sunlight ?? ""}
+              placeholder="例：日向、半日陰、午前中のみ日が当たる"
+              className={inputStyle}
+              maxLength={100}
+            />
+          </label>
+
+          {/* 開花時期 */}
+          <label className="block">
+            開花時期
+            <textarea
+              name="flowering_period"
+              defaultValue={initialData?.detail?.flowering_period ?? ""}
+              placeholder="例：5月上旬～6月中旬"
+              className={inputStyle}
+              maxLength={1000}
+              rows={3}
+            />
+          </label>
+                    {careFields.map(field => (
+            <label key={field.name} className="block">
+              {field.label}
+              <textarea
+                name={field.name}
+                defaultValue={initialData?.detail?.[field.name] ?? ""}
+                className={inputStyle}
+                maxLength={10000}
+                rows={3}
+              />
+            </label>
+          ))}
+        </section>
 
         {/* ボタン */}
         <div className="flex justify-end gap-3 border-t pt-5">

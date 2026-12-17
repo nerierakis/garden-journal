@@ -8,6 +8,25 @@ use Illuminate\Support\Facades\DB;
 
 class PlantController extends Controller
 {
+    // 育て方メモの共通入力チェック
+    private function detailRules(): array
+    {
+        return [
+            'region' => ['nullable', 'string', 'max:100'],
+            'sunlight' => ['nullable', 'string', 'max:100'],
+            'flowering_period' => ['nullable', 'string', 'max:1000'],
+            'fertilizer_notes' => ['nullable', 'string', 'max:10000'],
+            'fertilizing_timing_notes' => ['nullable', 'string', 'max:10000'],
+            'pruning_timing_notes' => ['nullable', 'string', 'max:10000'],
+            'watering_timing_notes' => ['nullable', 'string', 'max:10000'],
+            'soil_notes' => ['nullable', 'string', 'max:10000'],
+            'pot_notes' => ['nullable', 'string', 'max:10000'],
+            'disease_notes' => ['nullable', 'string', 'max:10000'],
+            'pest_notes' => ['nullable', 'string', 'max:10000'],
+            'pesticide_notes' => ['nullable', 'string', 'max:10000'],
+            'care_notes' => ['nullable', 'string', 'max:10000'],
+        ];
+    }
     // 植物一覧取得
     public function index(Request $request)
     {
@@ -143,6 +162,7 @@ class PlantController extends Controller
 
         // 入力チェック
         $validated = $request->validate([
+            ...$this->detailRules(),
             'name' => ['required', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:50'],
             'location' => ['nullable', 'string', 'max:100'],
@@ -175,6 +195,19 @@ class PlantController extends Controller
 
             $plant->save();
 
+
+            // 育て方メモを登録
+            $detailData = array_intersect_key(
+                $validated,
+                $this->detailRules()
+            );
+
+            if (!empty($detailData)) {
+                $plant->detail()->create($detailData);
+            }
+
+
+
             // 収穫月登録
             foreach ($validated['harvest_months'] ?? [] as $month) {
 
@@ -206,6 +239,7 @@ class PlantController extends Controller
 
         // 入力チェック
         $validated = $request->validate([
+            ...$this->detailRules(),
             'name' => ['required', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:50'],
             'location' => ['nullable', 'string', 'max:100'],
@@ -239,6 +273,18 @@ class PlantController extends Controller
 
             $plant->save();
 
+            // 育て方メモを登録・更新
+            $detailData = array_intersect_key(
+                $validated,
+                $this->detailRules()
+            );
+
+            if (!empty($detailData)) {
+                $plant->detail()->updateOrCreate(
+                    [],
+                    $detailData
+                );
+            }
             // 既存の収穫月を削除
             DB::table('plant_harvest_months')
                 ->where('plant_id', $plant->id)

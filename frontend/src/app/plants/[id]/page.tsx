@@ -17,6 +17,7 @@ import {
 
 import type { PlantDetailResponse } from "@/types/plant";
 import { updateTaskCompletion } from "@/lib/api/tasks";
+import { careFields } from "@/components/plants/careFields";
 
 // 詳細画面
 export default function PlantDetailPage() {
@@ -369,11 +370,17 @@ const handleArchive = async () => {
                                 <h2 className="text-xl font-semibold">
                                     育て方メモ
                                 </h2>
-                                <dl className="flex gap-6 text-sm">
-                                    <dt className="text-muted-foreground">水やり</dt>
-                                   <dd>
-                                    {detail?.watering_timing_notes ?? "未設定"}
+                                <dl className="space-y-3 text-sm">
+                                {careFields.map(field => (
+                                    <div key={field.name}>
+                                    <dt className="text-muted-foreground">
+                                        {field.label}
+                                    </dt>
+                                    <dd className="mt-1 whitespace-pre-wrap wrap-anywhere">
+                                        {detail?.[field.name]?.trim() || "未設定"}
                                     </dd>
+                                    </div>
+                                ))}
                                 </dl>
                             </section>
                         </CardContent>

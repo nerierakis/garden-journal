@@ -19,7 +19,7 @@ export type Plant = {
 };
 
 // 品目新規登録用
-export type CreatePlantInput = {
+export type CreatePlantInput = Partial<PlantDetail> & {
   name: string;
   category: string | null;
   location: string | null;
