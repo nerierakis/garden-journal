@@ -1,0 +1,64 @@
+#!/bin/bash
+set -euo pipefail
+cd /app/backend
+: "${APP_KEY:?Set APP_KEY}" "${APP_URL:?Set APP_URL}"
+if [[ ! "$APP_URL" =~ ^https://[a-z0-9.-]+$ ]]; then
+    echo 'APP_URL must be the HTTPS origin without a trailing slash' >&2
+    exit 1
+fi
+
+export APP_ENV=production APP_DEBUG=false APP_NAME='庭しごと帖' LOG_CHANNEL=stderr LOG_LEVEL=warning
+export FRONTEND_URL="$APP_URL" GOOGLE_REDIRECT_URI="$APP_URL/auth/google/callback"
+export SANCTUM_STATEFUL_DOMAINS="${APP_URL#https://}" SESSION_SECURE_COOKIE=true SESSION_SAME_SITE=lax
+export SESSION_DRIVER=database SESSION_COOKIE=garden_session CACHE_STORE=file QUEUE_CONNECTION=sync
+
+# One dedicated add-on. Do not accidentally select an unrelated database.
+if [[ -n "${JAWSDB_MARIA_URL:-}" && -z "${DATABASE_URL:-}" ]]; then
+    case "$JAWSDB_MARIA_URL" in
+        mysql://*|mariadb://*) ;;
+        *) echo 'MariaDB is not ready' >&2; exit 1 ;;
+    esac
+    export DB_CONNECTION=mariadb DB_URL="mariadb://${JAWSDB_MARIA_URL#*://}"
+    export MYSQL_ATTR_SSL_CA=/etc/rds-ca.pem
+elif [[ -z "${JAWSDB_MARIA_URL:-}" && "${DATABASE_URL:-}" == postgres*://* ]]; then
+    export DB_CONNECTION=pgsql DB_URL="$DATABASE_URL" DB_SSLMODE=require
+else
+    echo 'Configure exactly one dedicated MariaDB or PostgreSQL database' >&2
+    exit 1
+fi
+
+case "${1:-}" in
+    release) exec php artisan migrate --force --no-interaction ;;
+    web) ;;
+    *) echo 'Usage: boot web|release' >&2; exit 2 ;;
+esac
+: "${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}" "${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}" "${PORT:?Set PORT}"
+export NEXT_PORT=3000
+if [[ "$PORT" == "$NEXT_PORT" ]]; then export NEXT_PORT=3001; fi
+envsubst '$PORT $NEXT_PORT $APP_URL' < /app/deploy/nginx.conf.template > /tmp/garden-nginx.conf
+
+children=()
+shutdown() {
+    trap - EXIT TERM INT
+    kill -TERM "${children[@]}" 2>/dev/null || true
+    wait || true
+}
+trap shutdown EXIT
+trap 'exit 0' TERM INT
+
+php-fpm -F -y /app/deploy/php-fpm.conf &
+children+=("$!")
+env -i PATH="$PATH" NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=127.0.0.1 PORT="$NEXT_PORT" \
+    node --max-old-space-size=224 /app/frontend/server.js &
+children+=("$!")
+for attempt in {1..40}; do
+    if [[ -S /tmp/garden-php.sock ]] && curl -fsS -o /dev/null --max-time 1 "http://127.0.0.1:$NEXT_PORT/" 2>/dev/null; then
+        break
+    fi
+    if [[ "$attempt" == 40 ]]; then echo 'Web processes did not start' >&2; exit 1; fi
+    sleep 0.25
+done
+nginx -c /tmp/garden-nginx.conf -g 'daemon off;' &
+children+=("$!")
+wait -n
+exit 1

@@ -1,0 +1,48 @@
+worker_processes 1;
+error_log stderr warn;
+pid /tmp/garden-nginx.pid;
+events { worker_connections 512; }
+http {
+    access_log off;
+    server_tokens off;
+    client_body_temp_path /tmp/garden-body;
+    proxy_temp_path /tmp/garden-proxy;
+    fastcgi_temp_path /tmp/garden-fastcgi;
+    uwsgi_temp_path /tmp/garden-uwsgi;
+    scgi_temp_path /tmp/garden-scgi;
+
+    server {
+        listen ${PORT};
+        if ($http_x_forwarded_proto = http) { return 308 ${APP_URL}$request_uri; }
+
+        location ~ ^/(api(/|$)|auth/google/|sanctum/|logout$|up$) {
+            fastcgi_pass unix:/tmp/garden-php.sock;
+            fastcgi_param SCRIPT_FILENAME /app/backend/public/index.php;
+            fastcgi_param SCRIPT_NAME /index.php;
+            fastcgi_param DOCUMENT_ROOT /app/backend/public;
+            fastcgi_param QUERY_STRING $query_string;
+            fastcgi_param REQUEST_METHOD $request_method;
+            fastcgi_param CONTENT_TYPE $content_type;
+            fastcgi_param CONTENT_LENGTH $content_length;
+            fastcgi_param REQUEST_URI $request_uri;
+            fastcgi_param SERVER_PROTOCOL $server_protocol;
+            fastcgi_param SERVER_NAME $host;
+            fastcgi_param SERVER_PORT 443;
+            fastcgi_param REMOTE_ADDR $remote_addr;
+            fastcgi_param HTTPS on;
+            fastcgi_param REDIRECT_STATUS 200;
+            fastcgi_param HTTP_PROXY "";
+            fastcgi_hide_header Access-Control-Allow-Origin;
+            fastcgi_hide_header Access-Control-Allow-Credentials;
+        }
+
+        location / {
+            proxy_pass http://127.0.0.1:${NEXT_PORT};
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header Connection "";
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_buffering off;
+        }
+    }
+}

@@ -28,15 +28,6 @@ export default function Home() {
 
           </div>
 
-          {/* アプリの説明 */}
-          <div className="space-y-2 text-sm text-stone-600">
-
-           {/* <p>植物の成長を記録する。</p>
-            <p>日々のお手入れを管理する。</p>
-            <p>次の収穫を楽しみに待つ。</p>*/}
-
-          </div>
-
           {/* Googleログイン */}
           <a
             href={`${BACKEND_URL}/auth/google/redirect`}
