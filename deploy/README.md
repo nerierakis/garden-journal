@@ -32,6 +32,6 @@ heroku releases --remote garden
 heroku ps --remote garden
 ```
 
-リリース時に未適用のマイグレーションが実行されます。開発用のデータはインポートされません。公開後は `./deploy/smoke https://実際のホスト名` を実行し、Googleでログインしてテスト用の品目で「室内」「ベランダ」の絞り込みとアーカイブ、栽培再開を確認します。
+リリース時に未適用のマイグレーションが実行されます。開発用のデータはインポートされません。公開後は `./deploy/smoke https://実際のホスト名` で画面と同じJSONリクエストを確認します。末尾に `--direct` を付けると、APIのURLを直接開いた場合にも未認証で401が返るか検証します。その後、Googleでログインしてテスト用の品目で「室内」「ベランダ」の絞り込みとアーカイブ、栽培再開を確認します。
 
 [Herokuのコンテナビルド](https://devcenter.heroku.com/articles/build-docker-images-heroku-yml) / [Eco](https://devcenter.heroku.com/articles/eco-dyno-hours) / [JawsDB Mariaのプラン](https://elements.heroku.com/addons/jawsdb-maria)

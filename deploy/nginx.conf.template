@@ -11,6 +11,13 @@ http {
     uwsgi_temp_path /tmp/garden-uwsgi;
     scgi_temp_path /tmp/garden-scgi;
 
+    # API endpoints always return JSON, including when opened in a browser.
+    # Otherwise Laravel can try to resolve a named "login" page before a 401.
+    map $uri $garden_accept {
+        default $http_accept;
+        ~^/api/ application/json;
+    }
+
     server {
         listen ${PORT};
         if ($http_x_forwarded_proto = http) { return 308 ${APP_URL}$request_uri; }
@@ -31,6 +38,7 @@ http {
             fastcgi_param REMOTE_ADDR $remote_addr;
             fastcgi_param HTTPS on;
             fastcgi_param REDIRECT_STATUS 200;
+            fastcgi_param HTTP_ACCEPT $garden_accept;
             fastcgi_param HTTP_PROXY "";
             fastcgi_hide_header Access-Control-Allow-Origin;
             fastcgi_hide_header Access-Control-Allow-Credentials;

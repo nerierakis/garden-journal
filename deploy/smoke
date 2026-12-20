@@ -1,18 +1,28 @@
 #!/bin/bash
 # Read-only checks. Never follow a redirect to the Google login form.
 set -euo pipefail
+[[ $# == 1 || ( $# == 2 && "$2" == "--direct" ) ]] || {
+    echo 'Usage: deploy/smoke https://your-app.herokuapp.com [--direct]' >&2
+    exit 2
+}
 origin=${1%/}
 [[ "$origin" =~ ^https://[a-z0-9.-]+$ ]] || { echo 'Specify the HTTPS origin' >&2; exit 2; }
 check() {
     local path="$1" expected="$2" status
-    status=$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' "$origin$path")
+    shift 2
+    status=$(curl -sS --max-time 60 "$@" -o /dev/null -w '%{http_code}' "$origin$path")
     printf '%s  %s\n' "$status" "$path"
     [[ "$status" == "$expected" ]]
 }
 check / 200
 check '/plants/plants?tab=archive' 200
 check /up 200
-check /api/me 401
-check /api/plants 401
+for api in me plants tasks diaries; do
+    check "/api/$api" 401 -H "Accept: application/json" -H "Referer: $origin/"
+done
 check /sanctum/csrf-cookie 204
 check /auth/google/redirect 302
+if [[ "${2:-}" == "--direct" ]]; then
+    check /api/me 401 -H "Accept: text/html"
+    check /api/plants 401
+fi
