@@ -1,0 +1,15 @@
+{
+  "name": "Garden Journal",
+  "description": "庭しごと帖 — 植物の成長、作業予定、日々の記録を管理する栽培日誌",
+  "stack": "container",
+  "formation": {
+    "web": { "quantity": 0, "size": "eco" }
+  },
+  "env": {
+    "GARDEN_KEY_SEED": {
+      "description": "Generate a distinct Laravel encryption key for this app.",
+      "generator": "secret"
+    }
+  },
+  "addons": ["jawsdb-maria:kitefin"]
+}

@@ -1,15 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 cd /app/backend
-: "${APP_KEY:?Set APP_KEY}" "${APP_URL:?Set APP_URL}"
-if [[ ! "$APP_URL" =~ ^https://[a-z0-9.-]+$ ]]; then
-    echo 'APP_URL must be the HTTPS origin without a trailing slash' >&2
-    exit 1
+# Heroku Button generates an app-specific secret before the first release.
+if [[ -z "${APP_KEY:-}" && -n "${GARDEN_KEY_SEED:-}" ]]; then
+    APP_KEY=$(php -r 'echo "base64:", base64_encode(hash("sha256", getenv("GARDEN_KEY_SEED"), true));')
+    export APP_KEY
 fi
-
+unset GARDEN_KEY_SEED
+: "${APP_KEY:?Set APP_KEY}"
 export APP_ENV=production APP_DEBUG=false APP_NAME='庭しごと帖' LOG_CHANNEL=stderr LOG_LEVEL=warning
-export FRONTEND_URL="$APP_URL" GOOGLE_REDIRECT_URI="$APP_URL/auth/google/callback"
-export SANCTUM_STATEFUL_DOMAINS="${APP_URL#https://}" SESSION_SECURE_COOKIE=true SESSION_SAME_SITE=lax
 export SESSION_DRIVER=database SESSION_COOKIE=garden_session CACHE_STORE=file QUEUE_CONNECTION=sync
 
 # One dedicated add-on. Do not accidentally select an unrelated database.
@@ -32,6 +31,14 @@ case "${1:-}" in
     web) ;;
     *) echo 'Usage: boot web|release' >&2; exit 2 ;;
 esac
+: "${APP_URL:?Set APP_URL}"
+if [[ ! "$APP_URL" =~ ^https://[a-z0-9.-]+$ ]]; then
+    echo 'APP_URL must be the HTTPS origin without a trailing slash' >&2
+    exit 1
+fi
+
+export FRONTEND_URL="$APP_URL" GOOGLE_REDIRECT_URI="$APP_URL/auth/google/callback"
+export SANCTUM_STATEFUL_DOMAINS="${APP_URL#https://}" SESSION_SECURE_COOKIE=true SESSION_SAME_SITE=lax
 : "${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}" "${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}" "${PORT:?Set PORT}"
 export NEXT_PORT=3000
 if [[ "$PORT" == "$NEXT_PORT" ]]; then export NEXT_PORT=3001; fi

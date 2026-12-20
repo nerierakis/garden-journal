@@ -2,7 +2,11 @@
 
 Next.js、Nginx、Laravelを1つのWeb dynoで動かします。ブラウザからは同じドメインで画面とAPIにアクセスします。Macの開発環境では従来のCompose設定が使えます。
 
-## 初回の準備
+## Heroku Buttonで新規作成する場合
+
+Ecoの有効な契約と、JawsDB Mariaの無料プランを確認します。[Herokuの作成画面](https://www.heroku.com/deploy?template=https://github.com/nerierakis/garden-journal/tree/garden-heroku) は、アプリ専用の鍵の生成と、無料DBの作成を指定しています。初期状態はWeb dynoを0台にしています。作成後に次の表のAPP_URLとGoogleの2項目を設定し、Google側にもリダイレクトURIを追加します。APP_KEYは自動で生成されるため設定は不要です。ResourcesでEcoのWeb dynoを1台にしてから動作確認を行います。
+
+## Heroku CLIで新規作成する場合
 
 1. Macで `heroku login` を実行し、`heroku auth:whoami` でアカウントを確認します。Herokuの [Billing](https://dashboard.heroku.com/account/billing) でEco契約と残り時間を確認します。未契約の場合、初回デプロイでBasic料金が発生し得ます。
 2. このリポジトリのルートで `heroku apps:create --stack container --region us --remote garden` を実行し、庭しごと帖専用の新規アプリを作成します。既存のECサイトやそのDBには接続しません。実際のアプリ名とWeb URLを控えます。
