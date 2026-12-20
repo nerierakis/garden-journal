@@ -18,6 +18,7 @@ import type {
 
 // 肥料・剪定・水やりの入力項目
 import { careFields } from "@/components/plants/careFields";
+import { plantLocations } from "@/components/plants/plantLocations";
 
 // 親コンポーネントから受け取るデータ
 type Props = {
@@ -287,10 +288,9 @@ export default function PlantForm({ initialData }: Props) {
                 className={inputStyle}
               >
                 <option value="">選択してください</option>
-                <option value="庭">庭</option>
-                <option value="畑">畑</option>
-                <option value="室内">室内</option>
-                <option value="ベランダ">ベランダ</option>
+                {plantLocations.map(location => (
+                  <option key={location} value={location}>{location}</option>
+                ))}
               </select>
             </label>
 

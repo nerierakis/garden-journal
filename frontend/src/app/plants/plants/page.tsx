@@ -11,6 +11,7 @@ import type { Task } from "@/types/task";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
+import { plantLocations } from "@/components/plants/plantLocations";
 import type { Plant } from "@/types/plant";
 import { getLoginUser, logout } from "@/lib/api/auth";
 import type { LoginUser } from "@/lib/api/auth";
@@ -658,8 +659,9 @@ const calendarTasks = todoTasks.filter(task =>
                 onChange={e => setPlace(e.target.value)}
               >
                 <option value="">すべて</option>
-                <option>庭</option>
-                <option>畑</option>
+                {plantLocations.map(location => (
+                  <option key={location} value={location}>{location}</option>
+                ))}
               </select>
             </label>
 
