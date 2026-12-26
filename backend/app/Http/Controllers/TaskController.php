@@ -2,191 +2,121 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Task;
+use App\Models\Photo;
 use App\Models\Plant;
+use App\Models\Task;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 class TaskController extends Controller
 {
-    // 作業一覧取得
+    private function owned(Request $request): Builder
+    {
+        return Task::whereRelation('plant', 'user_id', $request->user()->id);
+    }
+
+    // 栽培終了した品目は作業一覧・カレンダーから外す。品目詳細の履歴には残す。
     public function index(Request $request)
     {
-        // ログインユーザーを取得
-        $user = $request->user();
-
-        // ログインユーザー自身の作業のみ取得
-        $tasks = Task::whereHas('plant', function ($query) use ($user) {
-                $query->where('user_id', $user->id);
-            })
-
-            // 関連する品目情報も取得
+        $tasks = $this->owned($request)
+            ->whereRelation('plant', 'archived_at', null)
             ->with('plant:id,name')
-
-            // 予定日未設定の作業は最後に表示
+            ->withPhotoUrl()
             ->orderByRaw('scheduled_on IS NULL')
-
-            // 予定日の昇順
             ->orderBy('scheduled_on')
-
-            // 同じ予定日ならID順
             ->orderBy('id')
-
             ->get();
 
-        // JSON形式で返す
         return response()->json($tasks);
     }
 
-    // 作業詳細取得
     public function show(Request $request, int $id)
     {
-        // ログインユーザーを取得
-        $user = $request->user();
-
-        // ログインユーザー自身の作業のみ取得
-        $task = Task::whereHas('plant', function ($query) use ($user) {
-                $query->where('user_id', $user->id);
-            })
-
-            // 関連する品目情報も取得
+        $task = $this->owned($request)
             ->with('plant:id,name')
-
-            // 指定された作業を取得
+            ->withPhotoUrl()
             ->findOrFail($id);
 
-        // JSON形式で返す
         return response()->json($task);
     }
 
-    // 作業新規登録
+    public function photo(Request $request, int $id)
+    {
+        return $this->owned($request)->findOrFail($id)->photoResponse();
+    }
+
     public function store(Request $request)
     {
-        // ログインユーザーを取得
-        $user = $request->user();
-
-        // 入力チェック
-        $validated = $request->validate([
-            'plant_id' => ['required', 'integer'],
-            'title' => ['required', 'string', 'max:255'],
-            'scheduled_on' => ['nullable', 'date_format:Y-m-d'],
-            'completed_on' => ['nullable', 'date_format:Y-m-d'],
-            'memo' => ['nullable', 'string', 'max:10000'],
-        ]);
-
-        // ログインユーザー自身の品目か確認
-        $plant = Plant::where('user_id', $user->id)
-            ->findOrFail($validated['plant_id']);
-
-        // 作業を登録
-        $task = Task::create([
-            'plant_id' => $plant->id,
-            'title' => $validated['title'],
-            'scheduled_on' => $validated['scheduled_on'] ?? null,
-            'completed_on' => $validated['completed_on'] ?? null,
-            'memo' => $validated['memo'] ?? null,
-        ]);
-
-        // 登録結果を返す
-        return response()->json([
-            'message' => '作業を登録しました',
-            'id' => $task->id,
-        ], 201);
+        return $this->save($request);
     }
 
-    // 作業更新
     public function update(Request $request, int $id)
     {
-        // ログインユーザーを取得
-        $user = $request->user();
+        return $this->save($request, $id);
+    }
 
-        // ログインユーザー自身の作業を取得
-        $task = Task::whereHas('plant', function ($query) use ($user) {
-            $query->where('user_id', $user->id);
-        })->findOrFail($id);
-
-        // 入力チェック
-        $validated = $request->validate([
+    private function save(Request $request, ?int $id = null)
+    {
+        $fields = $request->validate([
             'plant_id' => ['required', 'integer'],
             'title' => ['required', 'string', 'max:255'],
             'scheduled_on' => ['nullable', 'date_format:Y-m-d'],
             'completed_on' => ['nullable', 'date_format:Y-m-d'],
             'memo' => ['nullable', 'string', 'max:10000'],
+            'repeat_every_days' => ['nullable', 'integer', 'between:1,365'],
+            'photo' => ['nullable', 'string'],
+        ], [
+            'repeat_every_days.integer' => '繰り返す間隔は1〜365日の整数を指定してください。',
+            'repeat_every_days.between' => '繰り返す間隔は1〜365日の整数を指定してください。',
         ]);
 
-        // 変更先の品目も自分のものか確認
-        $plant = Plant::where('user_id', $user->id)
-            ->findOrFail($validated['plant_id']);
+        Plant::where('user_id', $request->user()->id)->findOrFail($fields['plant_id']);
+        $fields = Photo::prepare($fields);
 
-        // 作業を更新
-        $task->update([
-            'plant_id' => $plant->id,
-            'title' => $validated['title'],
-            'scheduled_on' => $validated['scheduled_on'] ?? null,
-            'completed_on' => $validated['completed_on'] ?? null,
-            'memo' => $validated['memo'] ?? null,
-        ]);
+        $task = DB::transaction(function () use ($request, $id, $fields) {
+            $task = $id === null ? new Task : $this->owned($request)->lockForUpdate()->findOrFail($id);
+            $task->fill(Arr::except($fields, 'photo'));
+            $task->saveWithNextOccurrence();
+            $task->syncPhoto($fields);
 
-        // 更新結果を返す
+            return $task;
+        });
+
         return response()->json([
-            'message' => '作業を更新しました',
+            'message' => $id === null ? '作業を登録しました' : '作業を更新しました',
             'id' => $task->id,
-        ]);
+        ], $id === null ? 201 : 200);
     }
 
-    // 作業削除
     public function destroy(Request $request, int $id)
     {
-        // ログインユーザーを取得
-        $user = $request->user();
+        $this->owned($request)->findOrFail($id)->delete();
 
-        // ログインユーザー自身の作業を取得
-        $task = Task::whereHas('plant', function ($query) use ($user) {
-            $query->where('user_id', $user->id);
-        })->findOrFail($id);
-
-        // 作業を削除
-        $task->delete();
-
-        // 削除成功
         return response()->noContent();
     }
 
-    // 作業完了・未完了切り替え
     public function updateCompletion(Request $request, int $id)
     {
-        // ログインユーザーを取得
-        $user = $request->user();
+        $fields = $request->validate(['completed' => ['required', 'boolean']]);
 
-        // ログインユーザー自身の作業を取得
-        $task = Task::whereHas('plant', function ($query) use ($user) {
-            $query->where('user_id', $user->id);
-        })->findOrFail($id);
+        $task = DB::transaction(function () use ($request, $id, $fields) {
+            // 同じ作業を同時に完了にしても、次の予定は一度しか作らない。
+            $task = $this->owned($request)->lockForUpdate()->findOrFail($id);
+            $task->completed_on = $fields['completed']
+                ? ($task->completed_on ?? today('Asia/Tokyo')->toDateString())
+                : null;
+            $task->saveWithNextOccurrence();
 
-        // 入力チェック
-        $validated = $request->validate([
-            'completed' => ['required', 'boolean'],
-        ]);
+            return $task;
+        });
 
-        // 完了状態を変更
-        if ($validated['completed']) {
-
-            // 完了日を設定（既に完了済みなら維持）
-            $task->completed_on ??= today('Asia/Tokyo')->toDateString();
-
-        } else {
-
-            // 未完了に戻す
-            $task->completed_on = null;
-        }
-
-        // 保存
-        $task->save();
-
-        // 更新結果を返す
         return response()->json([
             'message' => '作業状態を変更しました',
             'id' => $task->id,
             'completed_on' => $task->completed_on,
+            'repeat_generated_at' => $task->repeat_generated_at,
         ]);
     }
 }

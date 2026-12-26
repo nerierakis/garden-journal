@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPhoto;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DiaryEntry extends Model
 {
+    use HasPhoto;
+
+    private const PHOTO_PATH = 'diaries';
+
     protected $fillable = [
         'plant_id',
         'entry_date',

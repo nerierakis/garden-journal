@@ -69,6 +69,8 @@ Route::middleware('auth:sanctum')->group(function () {
         'show'
     ])->whereNumber('id');
 
+    Route::get('/tasks/{id}/photo', [TaskController::class, 'photo'])->whereNumber('id');
+
     // 作業新規登録
     Route::post('/tasks', [
         TaskController::class,
@@ -93,7 +95,7 @@ Route::middleware('auth:sanctum')->group(function () {
         'updateCompletion'
     ])->whereNumber('id');
 
-        // 日記一覧取得
+    // 日記一覧取得
     Route::get('/diaries', [
         DiaryEntryController::class,
         'index'
@@ -104,6 +106,8 @@ Route::middleware('auth:sanctum')->group(function () {
         DiaryEntryController::class,
         'show'
     ])->whereNumber('id');
+
+    Route::get('/diaries/{id}/photo', [DiaryEntryController::class, 'photo'])->whereNumber('id');
 
     // 日記新規登録
     Route::post('/diaries', [

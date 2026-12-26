@@ -102,8 +102,8 @@ class PlantController extends Controller
             ->with([
                 'detail',
                 'harvestMonths',
-                'tasks',
-                'diaryEntries',
+                'tasks' => fn ($query) => $query->withPhotoUrl(),
+                'diaryEntries' => fn ($query) => $query->withPhotoUrl(),
             ])
             ->findOrFail($id);
 
@@ -123,6 +123,9 @@ class PlantController extends Controller
                     'date' => $task->completed_on,
                     'title' => $task->title,
                     'memo' => $task->memo,
+                    'created_at' => $task->created_at->toISOString(),
+                    'photo_url' => $task->photo_url,
+                    'repeat_every_days' => $task->repeat_every_days,
                 ];
             });
 
@@ -132,16 +135,22 @@ class PlantController extends Controller
                 return [
                     'id' => $diary->id,
                     'kind' => '日記',
-                    'date' => $diary->entry_date,
+                    'date' => $diary->entry_date->toDateString(),
                     'title' => '',
                     'memo' => $diary->memo,
+                    'created_at' => $diary->created_at->toISOString(),
+                    'photo_url' => $diary->photo_url,
                 ];
             });
 
         // 作業履歴と栽培日記を結合し、日付の降順に並べる
         $records = $taskRecords
             ->concat($diaryRecords)
-            ->sortByDesc('date')
+            ->sortBy([
+                ['date', 'desc'],
+                ['created_at', 'desc'],
+                ['id', 'desc'],
+            ])
             ->values();
 
         // JSON形式で返す
