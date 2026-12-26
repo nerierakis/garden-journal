@@ -17,6 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 const listUrl = "/plants/plants?tab=plants";
 
 export default function NewTaskPage() {
+  const { bfcacheId } = useRouter();
+
+  return <NewTaskForm key={bfcacheId} />;
+}
+
+function NewTaskForm() {
   const router = useRouter();
   const [plants, setPlants] = useState<Plant[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +32,8 @@ export default function NewTaskPage() {
   const [completedDate, setCompletedDate] = useState("");
   // 作業予定日
   const [scheduledDate, setScheduledDate] = useState("");
+  // カレンダーから来た場合の戻り先
+ const [calendarUrl, setCalendarUrl] = useState<string | null>(null);
   // 選択中の品目ID
   const [plantId, setPlantId] = useState("");
 
@@ -55,7 +63,12 @@ export default function NewTaskPage() {
       // 予定日が指定されている場合は自動入力
       if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
         setScheduledDate(date);
+        if (params.get("from") === "calendar") {
+          const month = date.slice(0, 7);
+          setCalendarUrl(`/plants/plants?tab=calender&month=${month}`);
+        }
       }
+
     }
       } catch (err) {
         if (!ignore) {
@@ -96,7 +109,7 @@ export default function NewTaskPage() {
     setError(null);
     try {
       await createTask(data);
-      router.replace("/plants/" + data.plant_id);
+      router.replace(calendarUrl ?? "/plants/" + data.plant_id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "作業の登録に失敗しました");
       setSaving(false);
@@ -109,7 +122,11 @@ export default function NewTaskPage() {
         <fieldset disabled={saving} className="grid grid-cols-1 gap-4 border border-gray-800 p-6 sm:grid-cols-2">
           <div className="col-span-full">
             <h1>作業を登録する</h1>
-            <Breadcrumbs label="品目一覧" href={listUrl} currentLabel="作業登録" />
+            <Breadcrumbs
+              label={calendarUrl ? "カレンダー" : "品目一覧"}
+              href={calendarUrl ?? listUrl}
+              currentLabel="作業登録"
+            />
           </div>
           <div className="col-span-full space-y-2">
             <Label htmlFor="title">作業名 *</Label>
@@ -168,7 +185,7 @@ export default function NewTaskPage() {
           {error && <p role="alert" className="col-span-full text-sm text-red-600">{error}</p>}
         </fieldset>
         <div className="flex justify-end gap-2 border border-t-0 border-gray-800 p-6">
-          <Button type="button" variant="outline" disabled={saving} onClick={() => router.push(listUrl)}>キャンセル</Button>
+          <Button type="button" variant="outline" disabled={saving} onClick={() => router.replace(calendarUrl ?? listUrl)}>キャンセル</Button>
           <Button type="submit" disabled={saving || loading || !plants.length}>{saving ? "登録中..." : "登録"}</Button>
         </div>
       </form>

@@ -74,7 +74,6 @@ const [taskProcessing, setTaskProcessing] = useState(false);
   const [place, setPlace] = useState("");
   const [status, setStatus] = useState("");
   const [day, setDay] = useState("");
-  const [monthOffset, setMonthOffset] = useState(0);
   // 本日の日付（日本時間）
 const [today, setToday] = useState("");
 
@@ -367,13 +366,39 @@ const harvestPlants = plants.filter(
     plant.harvest_months.includes(currentMonthNumber)
 );
 
-// カレンダーに表示する年月
-const month = new Date(
-  currentYear,
-  currentMonthNumber - 1 + monthOffset,
-  1
-);
+// URLから表示する年月を取得
+const urlMonth = query.get("month");
 
+// 正しい年月が指定されていればその月、なければ今月
+const month = urlMonth && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(urlMonth)
+  ? new Date(`${urlMonth}-01T00:00:00`)
+  : new Date(currentYear, currentMonthNumber - 1, 1);
+  // カレンダーの表示月を変更する
+function changeMonth(delta: -1 | 0 | 1) {
+
+  const params = new URLSearchParams(query.toString());
+
+  if (delta === 0) {
+    // 今月に戻す
+    params.delete("month");
+
+  } else {
+    // 前月または翌月を取得
+    const next = new Date(
+      month.getFullYear(),
+      month.getMonth() + delta,
+      1
+    );
+
+    const mm = String(next.getMonth() + 1).padStart(2, "0");
+
+    params.set("month", `${next.getFullYear()}-${mm}`);
+  }
+
+  router.replace("?" + params.toString(), {
+    scroll: false
+  });
+}
 // 表示月の最終日を取得
 const days = new Date(
   month.getFullYear(),
@@ -871,21 +896,21 @@ const calendarTasks = todoTasks.filter(task =>
 
             <button
               className={control}
-              onClick={() => setMonthOffset(n => n - 1)}
+              onClick={() => changeMonth(-1)}
             >
               前月
             </button>
 
             <button
               className={control}
-              onClick={() => setMonthOffset(0)}
+              onClick={() => changeMonth(0)}
             >
               今月
             </button>
 
             <button
               className={control}
-              onClick={() => setMonthOffset(n => n + 1)}
+              onClick={() => changeMonth(1)}
             >
               翌月
             </button>
@@ -942,7 +967,7 @@ const calendarTasks = todoTasks.filter(task =>
 
         {/* 日付 */}
         <Link
-          href={`/tasks/new?scheduled_on=${date}`}
+          href={`/tasks/new?scheduled_on=${date}&from=calendar`}
           aria-label={`${date}の作業を登録する`}
           className={`
             mb-1 flex h-7 w-7 items-center
