@@ -1,0 +1,41 @@
+#!/bin/bash
+# Mac からの公開前チェック。AWS のリソース作成・変更・削除は行わない。
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export AWS_PROFILE="${1:-garden}" AWS_PAGER="" AWS_CLI_AUTO_PROMPT=off
+python3 deploy/aws/garden plan
+if ! command -v docker >/dev/null || ! docker info >/dev/null 2>&1; then
+  echo "Docker Desktop を起動し、起動が終わってからもう一度実行してください。" >&2
+  exit 1
+fi
+if ! docker buildx version >/dev/null 2>&1; then
+  echo "Docker Buildx が必要です。Docker Desktop を更新してください。" >&2
+  exit 1
+fi
+
+packages=()
+command -v aws >/dev/null || packages+=("awscli")
+command -v lightsailctl >/dev/null || packages+=("aws/tap/lightsailctl")
+if (( ${#packages[@]} )); then
+  command -v brew >/dev/null || { echo "Homebrew が必要です。deploy/aws/README.md を確認してください。" >&2; exit 1; }
+  echo "不足するツールを Mac にインストールします。brew install ${packages[*]}"
+  read -r -p "続けるには y を入力してください > " answer
+  [[ "$answer" == y ]] || { echo "インストールを中止しました。"; exit 1; }
+  brew install "${packages[@]}"
+fi
+
+echo "公開前のコンテナを Mac でビルドします。初回は数分かかります。"
+python3 deploy/aws/garden build
+echo "AWS プロファイル $AWS_PROFILE を確認します。"
+if ! aws sts get-caller-identity --region ap-northeast-1 --no-cli-pager >/dev/null 2>&1; then
+  echo "既存の AWS アカウントでログインしてください。リージョンは ap-northeast-1（東京）です。"
+  if aws configure get sso_session --profile "$AWS_PROFILE" >/dev/null 2>&1 || aws configure get sso_start_url --profile "$AWS_PROFILE" >/dev/null 2>&1; then
+    aws sso login --profile "$AWS_PROFILE"
+  else
+    aws login --profile "$AWS_PROFILE"
+  fi
+fi
+python3 deploy/aws/garden check
+echo "ここまでで準備は完了です。AWS リソースは作成していません。"
+printf '続きは deploy/aws/README.md の手順 2 です。次のコマンドではプロファイルを指定してください。\n'
+printf 'export AWS_PROFILE=%q\n' "$AWS_PROFILE"

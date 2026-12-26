@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""庭しごと帖を東京の Lightsail に公開する。引数なしでは計画を表示するだけ。"""
+import argparse
+import base64
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess as sp
+import sys
+import time
+from urllib.parse import parse_qs, urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+REGION = "ap-northeast-1"
+SERVICE = "niwashigoto-app"
+DB = "niwashigoto-mysql"
+TAG = {"key": "project", "value": "garden-journal-lightsail"}
+IMAGE = "garden-journal:lightsail"
+PLAN = """東京 ap-northeast-1  /  Lightsail
+  niwashigoto-app    Micro 1 GB × 1        月 10 USD
+  niwashigoto-mysql  MySQL 2 GB・暗号化・非公開  月 30 USD
+通常の基本料金合計は月 40 USD。税・超過転送・手動スナップショット等は別。
+作成後は公開失敗時も料金が発生します。終了時は両方を削除してください。"""
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def aws(action, *args, body=None, optional=False):
+    # Avoid shell expansion, process-list secrets, local credential files and raw API output.
+    service = "sts" if action == "get-caller-identity" else "lightsail"
+    cmd = ["aws", service, action, "--region", REGION, "--output", "json", "--no-cli-pager", *args]
+    if body:
+        cmd += ["--cli-input-json", "file:///dev/stdin"]
+    result = sp.run(cmd, input=json.dumps(body) if body else "", text=True, capture_output=True)
+    if result.returncode:
+        if optional and "(NotFoundException)" in result.stderr:
+            return {}
+        reason = re.search(r"\(([A-Za-z0-9.]+)\)", result.stderr)
+        code = reason.group(1) if reason else "認証・権限・接続を確認"
+        raise SystemExit(f"AWS {action} に失敗 ({code})。状態は ./deploy/aws/garden status で確認。")
+    if action != "push-container-image":
+        return json.loads(result.stdout or "{}")
+
+
+def tools(local):
+    required = ["aws", "curl"] + (["lightsailctl", "docker"] if local else [])
+    errors = [f"{name} が見つかりません" for name in required if not shutil.which(name)]
+    if local and shutil.which("docker"):
+        if sp.run(["docker", "info"], capture_output=True, timeout=25).returncode:
+            errors.append("Docker Desktop が未起動、または接続権限がありません")
+    require(not errors, "\n".join(errors) + "\ndeploy/aws/README.md の準備手順を確認してください。")
+    require("aws-cli/2." in sp.check_output(["aws", "--version"], text=True), "AWS CLI v2 が必要です。")
+    history = sp.run(["aws", "configure", "get", "cli_history"], text=True, capture_output=True)
+    require(history.returncode in (0, 1) and history.stdout.strip().lower() in ("", "disabled"),
+            "機密情報の記録を防ぐため、このプロファイルの cli_history を disabled にしてください。")
+    identity = aws("get-caller-identity")
+    require(not identity["Arn"].endswith(":root"), "AWS ルートユーザー以外の権限を使用してください。")
+    print(f'AWS アカウント {identity["Account"]} / {REGION}')
+    return identity["Account"]
+
+
+def plans():
+    powers = aws("get-container-service-powers")["powers"]
+    bundles = aws("get-relational-database-bundles")["bundles"]
+    engines = aws("get-relational-database-blueprints")["blueprints"]
+    require(any(p["name"].lower() == "micro" and p["isActive"] and p["price"] <= 10
+                and p["ramSizeInGb"] == 1 for p in powers), "Micro の仕様・料金が想定外です。")
+    choices = [b for b in bundles if b["isActive"] and b["isEncrypted"] and b["price"] <= 30
+               and b["ramSizeInGb"] == 2 and "ha" not in b["bundleId"].lower()]
+    mysql = [b for b in engines if b["engine"].lower() == "mysql" and b["engineVersion"].startswith("8.")]
+    require(choices and mysql, "東京で想定した暗号化 DB プランまたは MySQL 8 系を利用できません。")
+    bundle = min(choices, key=lambda b: b["price"])
+    engine = max(mysql, key=lambda b: (b["engineVersion"].startswith("8.4"), b.get("isEngineDefault", False)))
+    print(f'プラン確認済み  {bundle["bundleId"]} / {engine["blueprintId"]}')
+    return bundle["bundleId"], engine["blueprintId"]
+
+
+def resources():
+    services = aws("get-container-services", "--service-name", SERVICE, optional=True)
+    app = next((s for s in services.get("containerServices", []) if s["containerServiceName"] == SERVICE), {})
+    db = aws("get-relational-database", "--relational-database-name", DB, optional=True).get("relationalDatabase", {})
+    for resource in (app, db):
+        if resource:
+            require(TAG in resource.get("tags", []), "同名の別リソースがあります。変更を中止しました。")
+    if app:
+        require(app["power"].lower() == "micro" and app["scale"] == 1, "構成が異なります。台数とプランを確認してください。")
+    if db and db.get("state") == "available":
+        require(db["publiclyAccessible"] is False and db["masterDatabaseName"] == "gardenjournal"
+                and db["engine"].lower() == "mysql" and db["masterUsername"] == "gardenowner",
+                "専用の非公開 MySQL が必要です。")
+    return app, db
+
+
+def origin(app):
+    url = app.get("url", "").rstrip("/")
+    require(re.fullmatch(r"https://[a-z0-9.-]+\.ap-northeast-1\.cs\.amazonlightsail\.com", url),
+            "東京の Lightsail HTTPS URL を確認できません。")
+    return url
+
+
+def status(app, db):
+    print(f'{SERVICE}  {app.get("state", "未作成")}  /  {DB}  {db.get("state", "未作成")}')
+    if app.get("url"):
+        print("Google に追加する承認済みのリダイレクト URI")
+        print(origin(app) + "/auth/google/callback")
+    if app.get("currentDeployment"):
+        print("稼働バージョン", app["currentDeployment"]["version"])
+
+
+def build():
+    sp.run(["docker", "buildx", "build", "--platform", "linux/amd64", "--load",
+            "--provenance=false", "-t", IMAGE, "."], check=True)
+    sp.run(["docker", "run", "--rm", "--network", "none", "--platform", "linux/amd64",
+            "--entrypoint", "bash", IMAGE, "-euc", """
+        test -s /etc/rds-ca.pem && test -s frontend/server.js || exit 1
+        test ! -f backend/.env && test ! -f frontend/.env.local || exit 1
+        bash -n deploy/boot
+        export PORT=8080 NEXT_PORT=3000 APP_URL=https://example.invalid
+        envsubst '$PORT $NEXT_PORT $APP_URL' < deploy/nginx.conf.template > /tmp/check.conf
+        nginx -t -c /tmp/check.conf
+        php-fpm -t -y /app/deploy/php-fpm.conf
+        cd backend
+        export APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_STORE=array SESSION_DRIVER=array
+        export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+        php artisan migrate --force --no-interaction
+        php artisan route:list --path=api
+    """], check=True)
+
+
+def confirm(account, verb):
+    require(sys.stdin.isatty(), "ターミナルから実行してください。")
+    token = f"{verb} {account}"
+    require(input(f"実行する場合は {token} と入力 > ").strip() == token, "中止しました。")
+
+
+def provision(account, app, db):
+    bundle, engine = plans()
+    require(not db or db["relationalDatabaseBundleId"] == bundle, "既存 DB のプランが異なります。")
+    require(db or not app.get("currentDeployment"), "公開済みのアプリに対して DB を新規作成できません。復元先を確認してください。")
+    if not app or not db:
+        build()
+        print(PLAN)
+        print("未作成の専用リソースを作成します。ここから課金が始まります。")
+        confirm(account, "CREATE")
+        if not app:
+            aws("create-container-service", body={"serviceName": SERVICE, "power": "micro",
+                                                  "scale": 1, "tags": [TAG]})
+        if not db:
+            aws("create-relational-database", body={
+                "relationalDatabaseName": DB, "relationalDatabaseBlueprintId": engine,
+                "relationalDatabaseBundleId": bundle, "masterDatabaseName": "gardenjournal",
+                "masterUsername": "gardenowner", "publiclyAccessible": False, "tags": [TAG],
+            })
+    print("準備中。表示された URI を Google Cloud に追加してください。", flush=True)
+    previous = None
+    for _ in range(120):
+        app, db = resources()
+        state = (app.get("state"), db.get("state"), app.get("url"))
+        if previous != state:
+            status(app, db)
+            previous = state
+        if state[0] in ("READY", "RUNNING") and state[1] == "available":
+            print("準備完了。リダイレクト URI を保存後、./deploy/aws/garden deploy を実行。")
+            return
+        time.sleep(15)
+    raise SystemExit("準備待ちです。status で確認してください。作成済みリソースの課金は続きます。")
+
+
+def deployment(image, env):
+    return {
+        "serviceName": SERVICE,
+        "containers": {"web": {"image": image, "environment": env, "ports": {"8080": "HTTP"}}},
+        "publicEndpoint": {"containerName": "web", "containerPort": 8080,
+                           "healthCheck": {"path": "/up", "successCodes": "200", "timeoutSeconds": 5,
+                                           "intervalSeconds": 10, "healthyThreshold": 2, "unhealthyThreshold": 5}},
+    }
+
+
+def publish(account, app, db):
+    require(app.get("state") in ("READY", "RUNNING") and db.get("state") == "available",
+            "create で両リソースの準備完了を待ってください。")
+    require(db["relationalDatabaseBundleId"] == plans()[0], "DB プランの暗号化と料金を確認してください。")
+    url = origin(app)
+    build()
+    print("上記 URI の登録後に公開します。未適用のマイグレーションが実行されます。")
+    print("DB と Google の認証情報、APP_KEY を Lightsail のデプロイ設定に保存します。")
+    confirm(account, "DEPLOY")
+    current = app.get("currentDeployment")
+    if current:
+        env = current["containers"]["web"]["environment"].copy()
+        require(env["GARDEN_PLATFORM"] == "lightsail" and env["DB_HOST"] == db["masterEndpoint"]["address"],
+                "既存のデプロイ環境が異なります。")
+        key = env["APP_KEY"]
+    else:
+        env = {}
+        key = "base64:" + base64.b64encode(secrets.token_bytes(32)).decode()
+    if not current or input("Google の設定を変更しますか [y/N] > ").lower() == "y":
+        env["GOOGLE_CLIENT_ID"] = getpass.getpass("Google クライアント ID > ").strip()
+        env["GOOGLE_CLIENT_SECRET"] = getpass.getpass("Google クライアント シークレット > ").strip()
+    require(re.fullmatch(r"[A-Za-z0-9-]+\.apps\.googleusercontent\.com", env["GOOGLE_CLIENT_ID"])
+            and env["GOOGLE_CLIENT_SECRET"] and key.startswith("base64:"),
+            "Google のウェブアプリ用認証情報を確認してください。")
+    password = aws("get-relational-database-master-user-password",
+                   "--relational-database-name", DB)["masterUserPassword"]
+    environment = {
+        "APP_URL": url, "APP_KEY": key, "PORT": "8080", "GARDEN_PLATFORM": "lightsail",
+        "GOOGLE_CLIENT_ID": env["GOOGLE_CLIENT_ID"], "GOOGLE_CLIENT_SECRET": env["GOOGLE_CLIENT_SECRET"],
+        "DB_HOST": db["masterEndpoint"]["address"], "DB_PORT": str(db["masterEndpoint"]["port"]),
+        "DB_DATABASE": db["masterDatabaseName"], "DB_USERNAME": db["masterUsername"], "DB_PASSWORD": password,
+    }
+    label = "web" + secrets.token_hex(5)
+    print("専用サービスへイメージを送信中…", flush=True)
+    aws("push-container-image", "--service-name", SERVICE, "--image", IMAGE, "--label", label)
+    for _ in range(12):
+        images = aws("get-container-images", "--service-name", SERVICE)["containerImages"]
+        image = next((i["image"] for i in images if i["image"].startswith(f":{SERVICE}.{label}.")), None)
+        if image:
+            break
+        time.sleep(5)
+    require(image, "アップロードしたイメージを特定できません。Lightsail の Images を確認してください。")
+    print("公開中", image, flush=True)
+    aws("create-container-service-deployment", body=deployment(image, environment))
+    for _ in range(90):
+        time.sleep(10)
+        rows = aws("get-container-service-deployments", "--service-name", SERVICE)["deployments"]
+        for row in rows:
+            if row["containers"].get("web", {}).get("image") == image:
+                require(row["state"] != "FAILED", "公開失敗。Lightsail の Deployments でログを確認してください。")
+                if row["state"] == "ACTIVE":
+                    print("公開先", url, "バージョン", row["version"], flush=True)
+                    verify(url)
+                    return
+    raise SystemExit("公開待ちです。再送せずに status と Lightsail 管理画面を確認してください。")
+
+
+def verify(url):
+    sp.run(["bash", "deploy/smoke", url, "--direct"], check=True)
+    # Never follow the redirect to Google or print its state parameter.
+    curl = ["curl", "-q", "-sS", "--max-time", "45", "-o", "/dev/null", "-w"]
+    redirect = urlsplit(sp.check_output(curl + ["%{redirect_url}", url + "/auth/google/redirect"], text=True))
+    require(redirect.scheme == "https" and redirect.hostname == "accounts.google.com"
+            and parse_qs(redirect.query).get("redirect_uri") == [url + "/auth/google/callback"],
+            "Google のコールバック設定が公開 URL と一致しません。")
+    for path in ("/api/tasks/0/photo", "/api/diaries/0/photo"):
+        code = sp.check_output(curl + ["%{http_code}", url + path], text=True)
+        require(code == "401", f"未認証の写真取得が HTTP {code} でした。API の認証設定を確認してください。")
+        print(code, path)
+    print("HTTP の確認が完了しました。Google ログインと保存操作をブラウザで確認してください。")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", nargs="?", default="plan",
+                        choices=("plan", "check", "build", "create", "status", "deploy", "verify"))
+    action = parser.parse_args().action
+    os.chdir(ROOT)
+    os.environ.update(AWS_CLI_AUTO_PROMPT="off", AWS_PAGER="", AWS_IGNORE_CONFIGURED_ENDPOINT_URLS="true")
+    if action == "plan":
+        print(PLAN)
+        return
+    if action == "build":
+        build()
+        return
+    account = tools(action in ("create", "deploy", "check"))
+    app, db = resources()
+    status(app, db)
+    if action == "check":
+        plans()
+        print("読み取り確認が完了しました。リソースは変更していません。")
+    elif action == "create":
+        provision(account, app, db)
+    elif action == "deploy":
+        publish(account, app, db)
+    elif action == "verify":
+        require(app.get("state") == "RUNNING", "公開完了後に実行してください。")
+        verify(origin(app))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("中断しました。作成済みリソースは残ります。")
+    except (sp.SubprocessError, OSError, KeyError, ValueError) as error:
+        sys.exit(f"処理を中止しました ({type(error).__name__})。deploy/aws/README.md を確認してください。")

@@ -12,7 +12,18 @@ export APP_ENV=production APP_DEBUG=false APP_NAME='庭しごと帖' LOG_CHANNEL
 export SESSION_DRIVER=database SESSION_COOKIE=garden_session CACHE_STORE=file QUEUE_CONNECTION=sync
 
 # One dedicated add-on. Do not accidentally select an unrelated database.
-if [[ -n "${JAWSDB_MARIA_URL:-}" && -z "${DATABASE_URL:-}" ]]; then
+if [[ "${GARDEN_PLATFORM:-}" == lightsail ]]; then
+    if [[ -n "${JAWSDB_MARIA_URL:-}${DATABASE_URL:-}${DB_URL:-}" ]]; then
+        echo 'Conflicting database configuration' >&2
+        exit 1
+    fi
+    : "${DB_HOST:?Set DB_HOST}" "${DB_USERNAME:?Set DB_USERNAME}" "${DB_PASSWORD:?Set DB_PASSWORD}"
+    [[ "$DB_HOST" == *.ap-northeast-1.rds.amazonaws.com && "${DB_DATABASE:-}" == gardenjournal ]] || {
+        echo 'Expected the dedicated Tokyo Lightsail database' >&2
+        exit 1
+    }
+    export DB_CONNECTION=mysql MYSQL_ATTR_SSL_CA=/etc/rds-ca.pem
+elif [[ -n "${JAWSDB_MARIA_URL:-}" && -z "${DATABASE_URL:-}" ]]; then
     case "$JAWSDB_MARIA_URL" in
         mysql://*|mariadb://*) ;;
         *) echo 'MariaDB is not ready' >&2; exit 1 ;;
@@ -40,6 +51,10 @@ fi
 export FRONTEND_URL="$APP_URL" GOOGLE_REDIRECT_URI="$APP_URL/auth/google/callback"
 export SANCTUM_STATEFUL_DOMAINS="${APP_URL#https://}" SESSION_SECURE_COOKIE=true SESSION_SAME_SITE=lax
 : "${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}" "${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}" "${PORT:?Set PORT}"
+if [[ "${GARDEN_PLATFORM:-}" == lightsail ]]; then
+    # One node, one deployment at a time. Never serve traffic on a failed migration.
+    php artisan migrate --force --no-interaction
+fi
 export NEXT_PORT=3000
 if [[ "$PORT" == "$NEXT_PORT" ]]; then export NEXT_PORT=3001; fi
 envsubst '$PORT $NEXT_PORT $APP_URL' < /app/deploy/nginx.conf.template > /tmp/garden-nginx.conf

@@ -18,9 +18,17 @@ http {
         ~^/api/ application/json;
     }
 
+    # The load balancer probes /up over the private HTTP port.
+    map $uri $garden_proto {
+        /up https;
+        default $http_x_forwarded_proto;
+    }
+
     server {
         listen ${PORT};
-        if ($http_x_forwarded_proto = http) { return 308 ${APP_URL}$request_uri; }
+        # Includes the base64 expansion of a photo and the rest of its JSON form.
+        client_max_body_size 2m;
+        if ($garden_proto = http) { return 308 ${APP_URL}$request_uri; }
 
         location ~ ^/(api(/|$)|auth/google/|sanctum/|logout$|up$) {
             fastcgi_pass unix:/tmp/garden-php.sock;
