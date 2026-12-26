@@ -43,6 +43,9 @@ async function requestTask(
   if (response.status === 419) {
     throw new Error("ページを再読み込みして再度お試しください");
   }
+  if (response.status === 413) {
+    throw new Error("送信できる容量を超えています。小さい写真でお試しください。");
+  }
   if (response.status === 422) {
     const result = await response.json();
     throw new Error(result.message ?? "入力内容を確認してください");

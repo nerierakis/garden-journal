@@ -14,6 +14,7 @@ export type Plant = {
     cultivation_method: string | null;
     planted_on: string | null;
     archived_at: string | null;
+    updated_at?: string;
     harvest_months: number[];
     next_task: NextTask | null;
 };
@@ -52,6 +53,8 @@ export type PlantDetail = {
 
 // 作業予定
 export type PlantTask = {
+  photo_url?: string | null;
+  repeat_every_days?: number | null;
   id: number;
   title: string;
   scheduled_on: string | null;
@@ -59,6 +62,9 @@ export type PlantTask = {
 
 // 作業・日記の記録
 export type PlantRecord = {
+  photo_url?: string | null;
+  created_at: string;
+  repeat_every_days?: number | null;
   id: number;
   kind: "作業" | "日記";
   date: string;

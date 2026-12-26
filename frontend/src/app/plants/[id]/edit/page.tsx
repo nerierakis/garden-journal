@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
 import PlantForm from "@/components/plants/PlantForm";
@@ -21,6 +21,7 @@ function PlantEditContent() {
   // URLから品目IDを取得
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
+  const { bfcacheId } = useRouter();
 
   // 編集対象の品目情報
   const [data, setData] =
@@ -69,15 +70,15 @@ function PlantEditContent() {
   // エラー表示
   if (error) {
     return (
-      <main className="space-y-4 p-8">
+      <main className="plant-form">
 
-        <p className="text-destructive">
+        <p className="garden-error" role="alert">
           {error}
         </p>
 
         <Link
           href="/plants/plants?tab=plants"
-          className="underline"
+          className="garden-link"
         >
           品目一覧に戻る
         </Link>
@@ -98,7 +99,7 @@ function PlantEditContent() {
   // 共通フォームに既存データを渡す
   return (
     <PlantForm
-      key={id}
+      key={`${id}-${bfcacheId}-${data.plant.updated_at ?? ""}`}
       initialData={data}
     />
   );

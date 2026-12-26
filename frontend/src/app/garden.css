@@ -1,0 +1,270 @@
+/* 共通の余白と操作部品。フォームは 760px、一覧と詳細は 1120px まで。 */
+:root {
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --garden: #315c41;
+  --ink: #203e32;
+  --quiet: #586b60;
+  --line: #dce4d9;
+  --wash: #edf4eb;
+  --primary: var(--garden);
+  --border: var(--line);
+  --muted-foreground: var(--quiet);
+  --ring: #416b48;
+  --destructive: #a0382c;
+}
+body {
+  background: #f8f9f6;
+  color: var(--ink);
+  font-family: system-ui, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+a, button, input, select, textarea { touch-action: manipulation; }
+button:not(:disabled), select, input[type=checkbox] { cursor: pointer; }
+button:disabled { opacity: .6; }
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #578261;
+  outline-offset: 3px;
+}
+.garden-width { width: min(1120px, 100% - 48px); margin-inline: auto; }
+.garden-home, .plant-detail, .plant-form { padding-block: 30px 64px; }
+.garden-header { background: white; border-bottom: 1px solid var(--line); }
+.garden-bar, .garden-account, .garden-logo, .garden-tabs, .garden-tabs a,
+.garden-account button, .garden-row, .garden-actions, .garden-meta,
+.garden-meta span, .garden-crumb, .garden-button, .garden-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.garden-bar { justify-content: space-between; gap: 22px; }
+.garden-logo { font: bold 21px/1.5 var(--serif); letter-spacing: .06em; white-space: nowrap; }
+.garden-logo svg, .login-panel > svg { color: var(--garden); }
+.garden-tabs { gap: 6px; }
+.garden-tabs a {
+  min-height: 66px;
+  padding: 3px 16px 0;
+  border-bottom: 3px solid transparent;
+  color: var(--quiet);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.garden-tabs a[aria-current] { color: var(--garden); border-color: currentColor; font-weight: 700; }
+.garden-tabs a:hover, .garden-button:hover, .garden-account button:hover { background: var(--wash); }
+.garden-account { color: var(--quiet); font-size: 13px; min-width: 0; }
+.garden-account span { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.garden-account button { min-height: 42px; padding: 4px 6px; border-radius: 8px; white-space: nowrap; }
+.garden-row { justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+.garden-meta, .garden-actions, .garden-crumb { flex-wrap: wrap; }
+.garden-meta, .garden-crumb, .garden-note, .empty-state, .garden-facts dt { color: var(--quiet); font-size: 14px; }
+.garden-crumb { margin-bottom: 16px; }
+.garden-crumb a, .garden-link { color: var(--garden); font-weight: 600; }
+.garden-crumb a:hover, .garden-link:hover, .garden-summary a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.garden-link { display: inline-flex; gap: 2px; padding-block: 6px; font-size: 14px; }
+.garden-button {
+  min-height: 42px;
+  padding: 8px 14px;
+  color: var(--garden);
+  border: 1px solid #cdd9ce;
+  background: white;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.garden-button svg { width: 17px; height: 17px; flex-shrink: 0; }
+.garden-button.primary { background: var(--garden); border-color: var(--garden); color: white; }
+.garden-button.primary:hover { background: #234931; }
+.garden-button.danger, .garden-error, .late { color: var(--destructive); }
+.garden-error { padding: 12px; background: #fff3ef; border-radius: 8px; margin-block: 12px; }
+.garden-box, .month-grid { background: white; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.garden-box { padding: 20px; }
+.garden-home h1, .plant-detail h1, .plant-form h1 { font-size: clamp(23px, 3.4vw, 29px); font-weight: 700; line-height: 1.45; }
+.garden-home h2, .plant-detail h2, .plant-form h2 { font-weight: 650; font-size: 19px; }
+.garden-home h2 small, .plant-detail h2 small { margin-left: 5px; font-size: 14px; color: var(--quiet); font-weight: 500; }
+.empty-state { text-align: center; padding-block: 36px; }
+.preserve { white-space: pre-wrap; overflow-wrap: anywhere; }
+.login-page { min-height: 100dvh; padding: 18px; display: grid; place-items: center; }
+.login-panel { width: min(100%, 420px); padding: 42px clamp(20px, 5vw, 36px); text-align: center; }
+.login-panel > svg { margin: 0 auto; }
+.login-panel h1 { font: bold 32px/1.6 var(--serif); letter-spacing: .1em; margin-block: 10px; }
+.login-panel p, .login-panel small { color: var(--quiet); font-size: 14px; }
+.login-panel small { font-size: 12px; }
+.login-panel a { margin: 30px auto 12px; min-height: 48px; font-size: 16px; }
+
+/* 一覧と今月の予定 */
+.garden-summary, .plant-cards, .detail-columns { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.garden-summary { margin-block: 22px 30px; }
+.garden-summary section { padding: 14px 20px; }
+.garden-summary h2 { font-size: 16px; line-height: 35px; }
+.garden-summary ul { margin-top: 6px; max-height: 130px; overflow-y: auto; }
+.garden-summary li { border-top: 1px solid var(--line); font-size: 14px; }
+.garden-summary li a, .garden-summary .garden-note { display: flex; align-items: baseline; gap: 10px; padding-block: 8px; }
+.garden-summary li span { flex: 1; }
+.garden-summary small, .garden-summary time { font-size: 13px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.garden-summary .late { color: var(--destructive); white-space: nowrap; }
+.garden-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 14px 20px; }
+.garden-filter label, .plant-form label, .plant-form legend { color: var(--ink); font-size: 14px; font-weight: 550; min-width: 0; }
+.garden-filter label { width: 176px; }
+.garden-filter .search-field { width: min(100%, 290px); }
+.garden-filter input, .garden-filter select, .plant-input {
+  display: block;
+  margin-top: 6px;
+  border: 1px solid #c8d4ca;
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+}
+.plant-cards { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.plant-card { display: flex; flex-direction: column; }
+.plant-card:hover { border-color: #73927b; }
+.plant-card h3 { display: flex; align-items: center; justify-content: space-between; font-size: 18px; font-weight: 650; gap: 8px; }
+.plant-card h3 svg { flex: none; }
+.garden-facts { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px 18px; margin-block: 14px; font-size: 14px; }
+.garden-facts dd { white-space: pre-wrap; }
+.next-job { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--garden); }
+.garden-items { padding-block: 0; }
+.garden-task { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: 12px; padding-block: 16px; }
+.garden-task + .garden-task { border-top: 1px solid var(--line); }
+.garden-task input { margin-top: 4px; width: 20px; height: 20px; accent-color: var(--garden); }
+.garden-task label { font-weight: 600; cursor: pointer; }
+.garden-task .done { text-decoration: line-through; color: var(--quiet); }
+.garden-task > .garden-link { padding: 2px 0; min-height: 32px; }
+.garden-meta { gap: 2px 12px; }
+.garden-meta span { gap: 4px; }
+.diary-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.diary-list p { margin-block: 6px; line-height: 1.85; }
+.diary-list button[aria-haspopup], .task-copy button[aria-haspopup], .record button[aria-haspopup] { margin-top: 10px; }
+.diary-list time { font-weight: 650; color: var(--ink); }
+
+/* カレンダーの予定は日付リンクの上に置く */
+.calendar-heading + p { margin: 6px 0 12px; }
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 1px; background: var(--line); overflow: hidden; }
+.weekday { padding: 8px; text-align: center; font-size: 14px; background: var(--wash); }
+.off-day { background: #f2f4f1; }
+.day { background: white; min-height: 102px; padding: 5px; position: relative; }
+.day.today { background: #f2f8ef; }
+.add-on-day { display: flex; align-items: center; justify-content: space-between; font-size: 14px; padding-bottom: 3px; }
+.add-on-day::after { content: ""; position: absolute; inset: 0; }
+.add-on-day:focus-visible { outline: none; }
+.add-on-day:focus-visible::after { outline: 3px solid var(--garden); outline-offset: -3px; }
+.add-on-day span { width: 28px; height: 28px; display: grid; place-items: center; }
+.month-grid > :nth-child(7n+1) { color: #a54333; }
+.month-grid > :nth-child(7n) { color: #345e90; }
+.today .add-on-day span { border-radius: 50%; color: white; background: var(--garden); font-weight: bold; }
+.add-on-day svg { opacity: 0; margin-right: 4px; }
+.day:has(.add-on-day:hover) { background: var(--wash); }
+.add-on-day:is(:hover, :focus-visible) svg { opacity: 1; }
+.calendar-event {
+  position: relative;
+  display: block;
+  padding: 4px 6px;
+  margin-block: 3px;
+  border-radius: 5px;
+  color: #215632;
+  background: #dcefdc;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.calendar-event[data-status="完了"] { background: #ecefec; color: #53655a; }
+.calendar-event[data-status="期限切れ"] { background: #ffebe2; color: #963f29; }
+.calendar-event:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -1px; }
+.calendar-event span, .calendar-event small { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.calendar-event small { font-size: 12px; }
+.calendar-event svg { display: inline; margin-right: 3px; }
+
+
+/* 品目詳細と入力フォーム */
+.detail-columns { grid-template-columns: minmax(245px, 1fr) minmax(0, 2fr); align-items: start; gap: 24px; margin-top: 24px; }
+.detail-main { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 28px; }
+.plant-detail h1 small { display: inline-block; padding: 3px 8px; color: var(--garden); background: var(--wash); font: 500 13px/1.6 system-ui, sans-serif; vertical-align: middle; border-radius: 6px; }
+.timeline { border-left: 1px solid #bfcdbf; padding-left: 20px; margin-left: 6px; }
+.record { position: relative; }
+.record::before { content: ""; position: absolute; left: -27px; top: 30px; width: 11px; height: 11px; background: #68916e; border-radius: 50%; }
+.plant-form { margin: 0 auto; width: min(760px, 100% - 40px); }
+.plant-form h1 { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; }
+.plant-form form { padding: clamp(18px, 4vw, 30px); }
+.plant-form fieldset { min-width: 0; }
+.plant-input { min-height: 46px; }
+textarea.plant-input { resize: vertical; }
+.care-notes, .plant-actions { border-top: 1px solid var(--line); padding-top: 16px; }
+.care-notes summary { cursor: pointer; font-size: 16px; font-weight: 600; padding: 6px 0; }
+.plant-actions { justify-content: flex-end; }
+.plant-actions .danger { margin-right: auto; }
+.plant-actions button { min-height: 46px; }
+
+@media (max-width: 960px) {
+  .garden-account span { display: none; }
+  .garden-tabs a { padding-inline: 8px; }
+  .plant-cards { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 800px) {
+  .garden-width { width: calc(100% - 32px); }
+  .garden-bar { flex-wrap: wrap; gap: 0; padding-top: 6px; }
+  .garden-tabs { order: 3; width: 100%; justify-content: space-between; gap: 0; }
+  .garden-tabs a { justify-content: center; min-height: 48px; flex: 1; gap: 6px; }
+  .garden-account span { display: block; }
+  .garden-home, .plant-detail, .plant-form { padding-block: 20px 44px; }
+  .detail-columns { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .garden-summary { gap: 12px; margin-block: 16px 22px; }
+  .garden-summary section, .garden-box { padding: 14px; }
+  .garden-items { padding-block: 0; }
+  .garden-title { gap: 14px; }
+  .garden-title .garden-actions { width: 100%; }
+  .garden-title .garden-button { flex: 1; }
+  .day { min-height: 85px; }
+}
+@media (max-width: 640px) {
+  .garden-logo { font-size: 18px; gap: 4px; }
+  .garden-tabs a { font-size: 13px; padding-inline: 4px; }
+  .garden-account span { display: none; }
+  .garden-home h2, .plant-detail h2 { font-size: 17px; }
+  .garden-title .garden-actions { gap: 6px; }
+  .garden-title .garden-button { font-size: 13px; padding: 8px 3px; gap: 2px; min-height: 44px; }
+  .garden-title .garden-button svg { width: 14px; }
+  .garden-summary, .plant-cards { grid-template-columns: minmax(0,1fr); }
+  /* スマホでは操作中の画面を先に表示し、月のまとめを下に置く。 */
+  .garden-home { display: flex; flex-direction: column; gap: 18px; }
+  .garden-home > section { min-width: 0; }
+  .garden-summary { gap: 8px; margin-top: 6px; order: 1; }
+  .garden-summary section { padding: 7px 14px; }
+  .garden-summary h2 { font-size: 15px; line-height: 32px; }
+  .garden-summary ul { margin-top: 0; max-height: 94px; }
+  .garden-summary li a, .garden-summary .garden-note { padding-block: 7px; }
+  .garden-filter { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 10px; }
+  .garden-filter label, .garden-filter .search-field { width: 100%; }
+  .garden-filter .search-field, .garden-filter .garden-link { grid-column: 1/-1; }
+  .garden-filter input, .garden-filter select { padding-inline: 6px; }
+  .garden-filter input::-webkit-date-and-time-value, .plant-input::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; }
+  .garden-task { gap: 9px; }
+  .garden-meta { font-size: 13px; gap: 3px 8px; }
+  .plant-form { width: calc(100% - 32px); }
+  .calendar-heading .garden-button { padding: 7px 10px; min-width: 40px; }
+  .calendar-heading .garden-actions { gap: 4px; }
+  .calendar-heading + p { font-size: 13px; }
+  .month-grid { margin-inline: -8px; }
+  .weekday { padding: 5px 0; font-size: 13px; }
+  .add-on-day { justify-content: center; padding: 0; }
+  .add-on-day svg { display: none; }
+  .day { min-height: 75px; padding: 2px 1px; }
+  .calendar-event { padding: 3px 2px; font-size: 12px; }
+  .calendar-event small { font-size: 11px; }
+  .calendar-event svg { display: none; }
+  .garden-tabs svg { display: none; }
+  .timeline { padding-left: 14px; }
+  .record::before { left: -21px; }
+}
+@media (max-width: 420px) {
+  .garden-tabs a { flex: 0 1 auto; }
+  .plant-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .plant-actions .danger { grid-column: 1/-1; grid-row: 2; margin-right: 0; }
+  .plant-actions button { padding-inline: 5px; }
+  .garden-title .garden-button svg { display: none; }
+  .garden-filter:has(input[type=date]) { grid-template-columns: minmax(0,1fr); }
+}

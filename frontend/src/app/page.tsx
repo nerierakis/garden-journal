@@ -1,49 +1,19 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { Sprout } from "lucide-react";
 
-const BACKEND_URL =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
+const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-stone-50 px-4">
-
-      <Card className="w-full max-w-md border-stone-200 shadow-sm">
-
-        <CardContent className="space-y-8 px-8 py-10 text-center">
-
-          {/* アプリタイトル */}
-          <div className="space-y-3">
-
-            <div className="text-5xl">
-              🌱
-            </div>
-
-            <h1 className="text-3xl font-bold tracking-widest text-emerald-900">
-              庭しごと帖
-            </h1>
-
-            <p className="text-sm text-stone-500">
-              育てる楽しみを記録に残そう。
-            </p>
-
-          </div>
-
-          {/* Googleログイン */}
-          <a
-            href={`${BACKEND_URL}/auth/google/redirect`}
-            className="flex w-full items-center justify-center rounded-lg border border-stone-300 bg-white px-4 py-3 font-medium text-stone-800 transition-colors hover:bg-stone-100"
-          >
-            Googleでログイン
-          </a>
-
-          <p className="text-xs text-stone-500">
-            初めての方はログイン時にアカウントが作成されます。
-          </p>
-
-        </CardContent>
-
-      </Card>
-
+    <main className="login-page">
+      <section className="garden-box login-panel">
+        <Sprout size={38} aria-hidden />
+        <h1>庭しごと帖</h1>
+        <p>育てている植物の予定と日々の記録を、一か所に。</p>
+        <a href={`${BACKEND_URL}/auth/google/redirect`} className="garden-button primary">
+          Googleでログイン
+        </a>
+        <small>初回ログイン時にアカウントを作成します。</small>
+      </section>
     </main>
   );
 }

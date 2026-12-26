@@ -9,6 +9,9 @@ export type Task = {
   title: string;
   scheduled_on: string | null;
   completed_on: string | null;
+  repeat_every_days?: number | null;
+  repeat_generated_at?: string | null;
+  photo_url?: string | null;
   memo: string | null;
   created_at: string;
   updated_at: string;
@@ -26,6 +29,9 @@ export type TaskInput = {
   title: string;
   scheduled_on: string | null;
   completed_on: string | null;
+  repeat_every_days?: number | null;
+  // 省略すると既存の写真を保持。null で削除、JPEG のデータ URL で追加・差し替え。
+  photo?: string | null;
   memo: string | null;
 };
 
@@ -45,4 +51,5 @@ export type TaskCompletionResponse = {
   message: string;
   id: number;
   completed_on: string | null;
+  repeat_generated_at?: string | null;
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Sprout } from "lucide-react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
@@ -44,8 +45,7 @@ export default function PlantForm({ initialData }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   // 入力欄の共通スタイル
-  const inputStyle =
-    "mt-1 block w-full rounded-md border bg-background px-3 py-2";
+  const inputStyle = "plant-input";
 
 
   // 品目削除処理
@@ -154,20 +154,13 @@ export default function PlantForm({ initialData }: Props) {
       setSaving(true);
       setError(null);
 
-    if (initialData) {
+      if (initialData) {
+        await updatePlant(initialData.plant.id, data);
+      } else {
+        await createPlant(data);
+      }
 
-      // 更新
-      await updatePlant(initialData.plant.id, data);
-
-    } else {
-
-      // 新規登録
-      await createPlant(data);
-
-    }
-
-    // 保存成功後に画面遷移
-    router.replace(returnUrl);
+      router.replace(returnUrl);
 
     } catch (err) {
 
@@ -182,11 +175,7 @@ export default function PlantForm({ initialData }: Props) {
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-
-      <h1 className="mb-3 text-2xl font-semibold">
-        {isEdit ? "品目を編集する" : "品目を登録する"}
-      </h1>
+    <main className="plant-form">
 
       <Breadcrumbs
         label={isEdit ? "品目詳細" : "品目一覧"}
@@ -194,10 +183,8 @@ export default function PlantForm({ initialData }: Props) {
         currentLabel={isEdit ? "品目編集" : "品目登録"}
       />
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-6 rounded-xl border p-6"
-      >
+      <h1><Sprout size={27} aria-hidden />{isEdit ? "品目を編集" : "品目を登録"}</h1>
+      <form onSubmit={handleSubmit} className="garden-box space-y-6">
 
         {error && (
           <p className="text-sm text-destructive" role="alert">
@@ -257,6 +244,9 @@ export default function PlantForm({ initialData }: Props) {
                 className={inputStyle}
               >
                 <option value="">選択してください</option>
+                {initialData?.plant.category && !["果樹", "野菜", "ハーブ"].includes(initialData.plant.category) && (
+                  <option>{initialData.plant.category}</option>
+                )}
                 <option value="果樹">果樹</option>
                 <option value="野菜">野菜</option>
                 <option value="ハーブ">ハーブ</option>
@@ -272,6 +262,9 @@ export default function PlantForm({ initialData }: Props) {
                 className={inputStyle}
               >
                 <option value="">選択してください</option>
+                {initialData?.plant.cultivation_method && !["地植え", "鉢植え", "プランター"].includes(initialData.plant.cultivation_method) && (
+                  <option>{initialData.plant.cultivation_method}</option>
+                )}
                 <option value="地植え">地植え</option>
                 <option value="鉢植え">鉢植え</option>
                 <option value="プランター">プランター</option>
@@ -288,6 +281,9 @@ export default function PlantForm({ initialData }: Props) {
                 className={inputStyle}
               >
                 <option value="">選択してください</option>
+                {initialData?.plant.location && !plantLocations.some(location => location === initialData.plant.location) && (
+                  <option>{initialData.plant.location}</option>
+                )}
                 {plantLocations.map(location => (
                   <option key={location} value={location}>{location}</option>
                 ))}
@@ -305,7 +301,7 @@ export default function PlantForm({ initialData }: Props) {
             収穫の目安月（複数選択）
           </legend>
 
-          <div className="grid grid-cols-6 gap-2">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
 
             {Array.from(
               { length: 12 },
@@ -350,10 +346,8 @@ export default function PlantForm({ initialData }: Props) {
         </fieldset>
 
         {/* 育て方メモ */}
-        <section className="space-y-4">
-          <h2 className="border-b pb-2 text-lg font-semibold">
-            育て方メモ（任意）
-          </h2>
+        <details className="care-notes space-y-4" open={!!initialData?.detail}>
+          <summary>育て方メモ（任意）</summary>
 
           <label className="block">
             地域
@@ -392,7 +386,7 @@ export default function PlantForm({ initialData }: Props) {
               rows={3}
             />
           </label>
-                    {careFields.map(field => (
+          {careFields.map(field => (
             <label key={field.name} className="block">
               {field.label}
               <textarea
@@ -404,10 +398,10 @@ export default function PlantForm({ initialData }: Props) {
               />
             </label>
           ))}
-        </section>
+        </details>
 
         {/* ボタン */}
-        <div className="flex justify-end gap-3 border-t pt-5">
+        <div className="garden-actions plant-actions">
 
           {/* 編集画面のみ削除ボタンを表示 */}
           {isEdit && (
@@ -415,12 +409,7 @@ export default function PlantForm({ initialData }: Props) {
               type="button"
               onClick={handleDelete}
               disabled={saving}
-              className="
-                mr-auto rounded-md border border-red-500
-                px-5 py-2 text-red-600
-                hover:bg-red-50
-                disabled:opacity-50
-              "
+              className="garden-button danger"
             >
               削除する
             </button>
@@ -428,10 +417,10 @@ export default function PlantForm({ initialData }: Props) {
 
           <button
             type="button"
-            className="rounded-md border px-5 py-2"
+            className="garden-button"
             disabled={saving}
             onClick={() =>
-              router.push(returnUrl)
+              router.replace(returnUrl)
             }
           >
             キャンセル
@@ -440,12 +429,7 @@ export default function PlantForm({ initialData }: Props) {
           <button
             type="submit"
             disabled={saving}
-            className="
-              rounded-md bg-emerald-800
-              px-6 py-2 text-white
-              hover:bg-emerald-900
-              disabled:opacity-50
-            "
+            className="garden-button primary"
           >
             {saving
             ? "保存中..."

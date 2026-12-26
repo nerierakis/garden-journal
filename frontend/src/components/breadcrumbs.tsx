@@ -1,22 +1,12 @@
-'use client';
-import Link from "next/link"; /*これ使わないとLinkが動かない */
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 
-/*　各画面に配置するぱんくずリスト */
-/* memo 他の画面から呼びたい時はexport */
 export default function Breadcrumbs(props: { label: string; href: string; currentLabel: string }) {
   return (
-   <nav aria-label="パンくずリスト" className="mb-4 text-sm">
-        <ol className="flex items-center gap-2">
-            <li>
-                <Link href={props.href} className="underline">
-                    {props.label}
-                </Link>
-            </li>
-            <li aria-current="page">
-                <span aria-hidden="true" className="mr-2">/</span>
-                {props.currentLabel}
-            </li>
-        </ol>
+    <nav aria-label="パンくずリスト" className="garden-crumb">
+      <Link href={props.href}>{props.label}</Link>
+      <ChevronRight size={14} aria-hidden />
+      <span aria-current="page">{props.currentLabel}</span>
     </nav>
   );
 }
