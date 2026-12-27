@@ -103,7 +103,7 @@ export function PhotoField({ original, photo, disabled, processing, onChange, on
           <p className={styles.hint} aria-live="polite">
             {original && photo === null
               ? "更新すると写真が削除されます。"
-              : <><span className={styles.dragHint}>ここにドロップもできます。 </span>JPEG・PNG・WebP、12 MB 以下の写真1枚を自動で縮小します。</>}
+              : <span className={styles.photoLimit}>12MBまで</span>}
           </p>
         </div>
       </div>

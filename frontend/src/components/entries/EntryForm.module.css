@@ -142,6 +142,7 @@ textarea.control { resize: vertical; line-height: 1.7; }
 .drop > svg { flex: none; }
 .photoTools { flex: 1; min-width: 0; }
 .photo .hint { margin-top: 6px; font-size: 13px; }
+.photoLimit { color: #bf2020; }
 .photo .secondary { min-height: 40px; padding: 6px 13px; }
 
 .actions {
@@ -181,7 +182,7 @@ textarea.control { resize: vertical; line-height: 1.7; }
   .choices { gap: 6px; }
   .choices label { padding: 9px 12px; }
   .drop { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; --photo-width: 220px; }
-  .drop > svg, .dragHint { display: none; }
+  .drop > svg { display: none; }
   .photoActions { gap: 4px; }
   .actions { gap: 8px; padding-block: 14px; }
   .actions .secondary, .actions .primary { padding-inline: 12px; }

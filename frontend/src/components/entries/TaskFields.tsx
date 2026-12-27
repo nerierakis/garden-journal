@@ -27,7 +27,11 @@ export function TaskFields({ task, date }: { task?: Task; date: string }) {
   const [preset, setPreset] = useState(presets.some(([key]) => key === interval) ? interval : "custom");
   const [completed, setCompleted] = useState(Boolean(task?.completed_on));
   const [completedDate, setCompletedDate] = useState(task?.completed_on ?? "");
-  const generated = Boolean(task?.repeat_generated_at);
+  const repeatHint = task?.repeat_generated_at
+    ? "次の作業は作成済みです。この記録を変更したり再度完了したりしても、次の予定は変わりません。次回以降の変更は、次の作業を編集してください。"
+    : preset
+      ? "完了すると、予定日を起点に完了日より後の予定を1件作ります。過ぎた回は飛ばします。"
+      : null;
   const dateRange = { min: "1000-01-01", max: "9999-12-31" };
 
   return (
@@ -47,7 +51,7 @@ export function TaskFields({ task, date }: { task?: Task; date: string }) {
         />
       </div>
 
-      <fieldset className={styles.repeat} aria-describedby="repeat-hint">
+      <fieldset className={styles.repeat} aria-describedby={repeatHint ? "repeat-hint" : undefined}>
         <legend><Repeat2 aria-hidden size={17} /> 繰り返し</legend>
         <div className={styles.choices}>
           {presets.map(([key, label]) => (
@@ -81,13 +85,7 @@ export function TaskFields({ task, date }: { task?: Task; date: string }) {
             日ごと（1〜365日）
           </div>
         )}
-        <p id="repeat-hint" className={styles.hint}>
-          {generated
-            ? "次の作業は作成済みです。この記録を変更したり再度完了したりしても、次の予定は変わりません。次回以降の変更は、次の作業を編集してください。"
-            : preset
-              ? "完了すると、予定日を起点に完了日より後の予定を1件作ります。過ぎた回は飛ばします。"
-              : "水やりや追肥など、定期的な作業に使えます。"}
-        </p>
+        {repeatHint && <p id="repeat-hint" className={styles.hint}>{repeatHint}</p>}
       </fieldset>
 
       <div className={styles.completion}>

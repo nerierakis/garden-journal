@@ -86,8 +86,7 @@ button:disabled { opacity: .6; }
 .login-panel { width: min(100%, 420px); padding: 42px clamp(20px, 5vw, 36px); text-align: center; }
 .login-panel > svg { margin: 0 auto; }
 .login-panel h1 { font-size: 32px; font-weight: 600; line-height: 1.6; margin-block: 10px; }
-.login-panel p, .login-panel small { color: var(--quiet); font-size: 14px; }
-.login-panel small { font-size: 12px; }
+.login-panel small { color: var(--quiet); font-size: 12px; }
 .login-panel a { margin: 30px auto 12px; min-height: 48px; font-size: 16px; }
 
 /* 一覧と今月の予定 */
