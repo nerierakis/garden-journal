@@ -21,6 +21,7 @@ COPY backend/ ./
 RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions \
         storage/framework/views storage/logs storage/app/private storage/app/public \
     && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress \
+    && php -r 'require "vendor/autoload.php"; exit(class_exists(App\Models\Task::class) && class_exists(App\Models\DiaryEntry::class) ? 0 : 1);' \
     && chmod -R a+rwX storage bootstrap/cache
 
 WORKDIR /app

@@ -9,9 +9,12 @@ use Illuminate\Http\Response;
 
 trait HasPhoto
 {
-    protected $appends = ['photo_url'];
-
-    protected $hidden = ['attached_photo_id', 'photo'];
+    // PHP 8.4 で Eloquent のプロパティを再定義せず、各モデルの設定に追加する。
+    public function initializeHasPhoto(): void
+    {
+        $this->append('photo_url');
+        $this->makeHidden(['attached_photo_id', 'photo']);
+    }
 
     public function photo(): HasOne
     {
