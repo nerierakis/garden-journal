@@ -206,7 +206,7 @@ function Editor({ kind, record, plants }: Data & Props) {
             <textarea
               id="memo" name="memo" className={styles.control} rows={isTask ? 3 : 7}
               maxLength={10000} required={!isTask} defaultValue={record?.memo ?? ""}
-              placeholder={isTask ? "手順や、次に確認したいことなど" : "今日の変化や、収穫の感想を残しましょう。"}
+              placeholder={isTask ? "自由記述" : "植物の変化や成長具合、収穫の感想を自由に書いてください。"}
             />
           </div>
 

@@ -141,7 +141,7 @@ button:disabled { opacity: .6; }
 .diary-list time { font-weight: 600; color: var(--ink); }
 
 /* カレンダーの予定は日付リンクの上に置く */
-.calendar-heading + p { margin: 6px 0 12px; }
+.calendar-heading { margin-bottom: 12px; }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 1px; background: var(--line); overflow: hidden; }
 .weekday { padding: 8px; text-align: center; font-size: 14px; background: var(--wash); }
 .off-day { background: #f2f4f1; }
@@ -244,7 +244,6 @@ textarea.plant-input { resize: vertical; }
   .plant-form { width: calc(100% - 32px); }
   .calendar-heading .garden-button { padding: 7px 10px; min-width: 40px; }
   .calendar-heading .garden-actions { gap: 4px; }
-  .calendar-heading + p { font-size: 13px; }
   .month-grid { margin-inline: -8px; }
   .weekday { padding: 5px 0; font-size: 13px; }
   .add-on-day { justify-content: center; padding: 0; }

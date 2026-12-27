@@ -30,7 +30,6 @@ export default function GardenCalendar({ month, today, tasks, onMonthChange }: P
           <button className="garden-button" onClick={() => onMonthChange(shiftMonth(month, 1))} aria-label="翌月"><ChevronRight size={18} /></button>
         </div>
       </div>
-      <p className="garden-note">日付を押して作業を追加、予定を押して編集できます。</p>
       <div className="month-grid">
         {Array.from("日月火水木金土", day => <div key={day} className="weekday">{day}</div>)}
         {calendarGrid(month).map((date, index) => {
